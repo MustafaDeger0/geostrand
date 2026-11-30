@@ -3,7 +3,7 @@
  *  GeoStrand — Karakter Oluşturucu (CharacterCreator)
  * ============================================================================
  *  "Kâşifini hazırla" ekranı. Oyuncu kâşifinin adını, ten rengini, saç modelini
- *  ve rengini, şapkasını, ceket ve çanta rengini seçer; solda canlı önizleme
+ *  seçer. Mağaza parçaları Dolabım’dan takılır. Solda canlı önizleme
  *  yürür ve döner (← → ile oyuncu da çevirebilir).
  *
  *  Kullanım:
@@ -46,11 +46,6 @@
   const ROWS = [
     ['skin', 'Ten rengi', 'swatch'],
     ['hairStyle', 'Saç modeli', 'chip'],
-    ['hairColor', 'Saç rengi', 'swatch'],
-    ['hat', 'Şapka', 'chip'],
-    ['hatColor', 'Şapka rengi', 'swatch'],
-    ['jacket', 'Ceket', 'swatch'],
-    ['pack', 'Sırt çantası', 'swatch'],
   ];
 
   class CharacterCreator {
@@ -155,7 +150,8 @@
         this.appearance.name = this.el.name.value.trim().slice(0, 14) || 'Dr. Geo';
       });
       this.el.random.addEventListener('click', () => {
-        this.appearance = { ...GS.CharacterRenderer.randomAppearance(), name: this.appearance.name };
+        const { skin, hairStyle } = GS.CharacterRenderer.randomAppearance();
+        Object.assign(this.appearance, { skin, hairStyle });
         this._syncControls();
       });
       this.el.save.addEventListener('click', () => {
@@ -194,6 +190,7 @@
       const ctx = this.el.canvas.getContext('2d');
       const R = GS.CharacterRenderer;
       const scale = this.el.canvas.width / R.W;
+      const shopState = GS.shop?.snapshot();
       const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let last = performance.now();
       let frameTime = 0;
@@ -216,7 +213,8 @@
         ctx.clearRect(0, 0, this.el.canvas.width, this.el.canvas.height);
         ctx.save();
         ctx.scale(scale, scale);
-        R.drawFrame(ctx, R.normalize(this.appearance), DIR_CYCLE[this.dirIndex], frame, 0, 0);
+        const preview = GS.shop ? GS.shop.appearance(this.appearance, shopState) : this.appearance;
+        R.drawFrame(ctx, R.normalize(preview), DIR_CYCLE[this.dirIndex], frame, 0, 0);
         ctx.restore();
         if (this.isOpen) this.raf = requestAnimationFrame(loop);
       };

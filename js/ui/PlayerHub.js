@@ -19,7 +19,7 @@
               <button type="button" class="btn-ghost" id="hub-market">🛍 Kâşif Pazarı</button>
               <button type="button" class="btn-ghost" id="hub-wardrobe">🎒 Dolabım</button>
             </div>
-            <p class="hub-note">Kâşifi düzenle ile temel görünümünü değiştir. Takılı mağaza parçalarını Dolabım’dan çıkarabilirsin.</p>
+            <p class="hub-note">Adını, ten rengini ve saç modelini düzenle. Diğer görünüm seçeneklerini Mağaza ve Dolabım’da bulabilirsin.</p>
           </div>
           <div id="hub-shop" class="hub-section hidden"></div>
           <div id="hub-settings" class="hub-section">

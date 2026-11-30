@@ -2186,3 +2186,13 @@ body.race-mode .race-board-panel {
   .shop-preview canvas { width: 64px; height: 79px; }
   .shop-views button { padding-inline: 8px; }
 }
+
+.creator-shop-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.shop-preview-pad[data-cover="atlas-pad"] > span:first-child,
+#pad[data-cover="atlas-pad"] .pad-header {
+  background-color: #284e78;
+  background-image: repeating-linear-gradient(0deg, transparent 0 11px, #8cd0e64a 12px 13px),
+    repeating-linear-gradient(90deg, transparent 0 17px, #8cd0e64a 18px 19px);
+  color: #eaf9ff;
+}
+#pad[data-cover="atlas-pad"] .pad-location { color: inherit; }

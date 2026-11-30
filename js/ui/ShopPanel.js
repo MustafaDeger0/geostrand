@@ -72,7 +72,7 @@
         empty.textContent = 'Bu kategoride henüz parçan yok. Mağazadan bir parça alıp burada takabilirsin.';
         this.grid.appendChild(empty);
       }
-      const hero = GS.creator.current;
+      const hero = GS.shop.appearance(GS.creator.current, state);
       for (const item of list) {
         const owned = state.owned.includes(item.id);
         const equipped = state.equipped[item.category] === item.id;
@@ -88,6 +88,7 @@
         const preview = card.querySelector('.shop-preview');
         if (item.category === 'pad') {
           preview.classList.add('shop-preview-pad');
+          preview.dataset.cover = item.id;
           preview.innerHTML = '<span>🧭</span>';
         } else {
           const canvas = this.doc.createElement('canvas');
@@ -95,7 +96,12 @@
           canvas.height = 132;
           const context = canvas.getContext('2d');
           context.scale(3, 3);
-          GS.CharacterRenderer.drawFrame(context, { ...hero, ...item.appearance }, item.category === 'pack' ? 'up' : 'down', 0);
+          const previewHero = { ...hero, ...item.appearance };
+          if (item.category === 'hair') {
+            previewHero.hat = 'none';
+            if (previewHero.hairStyle === 'none') previewHero.hairStyle = 'short';
+          }
+          GS.CharacterRenderer.drawFrame(context, previewHero, item.category === 'pack' ? 'up' : 'down', 0);
           preview.appendChild(canvas);
         }
         card.querySelector('h3').textContent = item.name;
@@ -103,7 +109,7 @@
         const button = card.querySelector('button');
         button.dataset.item = item.id;
         button.dataset.action = owned ? 'equip' : 'buy';
-        button.textContent = equipped ? 'Çıkar' : owned ? 'Tak' : '🪙 ' + item.price + ' · Al';
+        button.textContent = equipped ? 'Çıkar' : owned ? 'Tak' : item.price === 0 ? 'Ücretsiz al' : '🪙 ' + item.price + ' · Al';
         button.setAttribute('aria-label', item.name + ' · ' + button.textContent);
         button.disabled = this.busy || (!owned && state.coins < item.price);
         card.classList.toggle('shop-equipped', equipped);
