@@ -57,6 +57,8 @@
 
   const PANTS = '#5a5143';
   const SHOES = '#2a211a';
+  const JACKET_TRIM = { '#395c71': '#d9ebee', '#b9503f': '#efc465' };
+  const PACK_POCKET = { '#367f76': '#6fb3a5', '#605069': '#dfcda3' };
   const OUTLINE = 'rgba(20, 16, 12, 0.55)';
 
   // ==================================================================== //
@@ -126,6 +128,10 @@
     roundRect(ctx, 10.5, 19, 15, 13, 4);
     ctx.fillStyle = jacketDark;
     ctx.fillRect(10.5, 29, 15, 2.2); // kemer hizası
+    if (JACKET_TRIM[a.jacket]) {
+      ctx.fillStyle = JACKET_TRIM[a.jacket];
+      ctx.fillRect(11, 24.5, 14, 1.5);
+    }
     if (!back) {
       // Fermuar ve yaka
       ctx.fillStyle = shade(a.jacket, 0.25);
@@ -139,6 +145,11 @@
       roundRect(ctx, 11.5, 18.5, 13, 12, 3);
       ctx.fillStyle = shade(a.pack, -0.2);
       roundRect(ctx, 11.5, 18.5, 13, 4, 2);
+      if (PACK_POCKET[a.pack]) {
+        ctx.fillStyle = PACK_POCKET[a.pack];
+        roundRect(ctx, 12.8, 24, 4.6, 5, 1);
+        roundRect(ctx, 18.6, 24, 4.6, 5, 1);
+      }
       ctx.fillStyle = '#d8c9a3';
       roundRect(ctx, 10.5, 16.5, 15, 3.5, 1.7);
     }
@@ -192,6 +203,10 @@
     // Çanta (sırtta = solda)
     ctx.fillStyle = a.pack;
     roundRect(ctx, 6.5, 18, 8, 12.5, 3);
+    if (PACK_POCKET[a.pack]) {
+      ctx.fillStyle = PACK_POCKET[a.pack];
+      roundRect(ctx, 7.5, 23, 4, 6, 1);
+    }
     ctx.fillStyle = '#d8c9a3';
     roundRect(ctx, 6, 16, 8.5, 3.5, 1.7);
 
@@ -200,6 +215,10 @@
     roundRect(ctx, 12, 19, 12.5, 13, 4);
     ctx.fillStyle = jacketDark;
     ctx.fillRect(12, 29, 12.5, 2.2);
+    if (JACKET_TRIM[a.jacket]) {
+      ctx.fillStyle = JACKET_TRIM[a.jacket];
+      ctx.fillRect(13, 24.5, 11, 1.5);
+    }
 
     // Ön kol (salınır)
     ctx.fillStyle = jacketDark;
@@ -289,7 +308,21 @@
 
   /** @param {'front'|'back'|'side'} view */
   function drawHat(ctx, a, cx, cy, r, view) {
-    if (a.hat === 'safari') {
+    if (a.hat === 'safari' && a.hatColor === '#388981') {
+      ctx.fillStyle = shade(a.hatColor, -0.24);
+      ellipse(ctx, cx, cy - 3, r + 3.5, 3.2);
+      ctx.fillStyle = a.hatColor;
+      roundRect(ctx, cx - r + 1, cy - 10.5, r * 2 - 2, 7.7, 3);
+      ctx.fillStyle = shade(a.hatColor, 0.26);
+      ctx.fillRect(cx - r + 1, cy - 5.3, r * 2 - 2, 1.1);
+    } else if (a.hat === 'safari' && a.hatColor === '#b68838') {
+      ctx.fillStyle = shade(a.hatColor, -0.26);
+      ellipse(ctx, cx, cy - 4.5, r + 7.5, 2.1);
+      ctx.fillStyle = a.hatColor;
+      roundRect(ctx, cx - r + 1.4, cy - 11.5, r * 2 - 2.8, 7, 2.5);
+      ctx.fillStyle = '#59412d';
+      ctx.fillRect(cx - r + 1.4, cy - 6.5, r * 2 - 2.8, 1.8);
+    } else if (a.hat === 'safari') {
       const brim = shade(a.hatColor, -0.18);
       const crown = a.hatColor;
       ctx.fillStyle = brim;

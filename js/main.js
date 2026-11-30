@@ -36,7 +36,10 @@
   GS.achievements = new GS.Achievements(safeStorage());
   GS.trophies = new GS.Trophies(document, GS.achievements);
   GS.daily = new GS.DailyChallenge(document);
-  GS.shop = new GS.ExplorerShop(safeStorage(), navigator.locks, GS.LOCATIONS.map((location) => location.id));
+  GS.shop = new GS.ExplorerShop(safeStorage(), navigator.locks, GS.LOCATIONS.map((location) => location.id), {
+    previousHero: GS.HeroStore.load(),
+    defaultHero: GS.CharacterRenderer.DEFAULT,
+  });
   GS.hub = new GS.PlayerHub(document);
   GS.dailyRun = null;
   GS.learningMode = false;

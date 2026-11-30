@@ -79,3 +79,41 @@ test('outdated records can retain valid purchases without equipping unowned or w
   assert.equal(state.coins, 7);
   assert.equal(new Set(SHOP_CATALOG.map((item) => item.id)).size, SHOP_CATALOG.length);
 });
+
+const DEFAULT_HERO = {
+  hat: 'safari', hatColor: '#c9a35a', jacket: '#e0782f', pack: '#4b5d3a', hairColor: '#5b3a21',
+};
+
+test('the old editor selections transfer to the wardrobe free and keep their combined appearance', async () => {
+  const storage = device();
+  const previousHero = {
+    name: 'Deniz', skin: '#f0b581', hairStyle: 'curly',
+    hat: 'cap', hatColor: '#7d4fb5', jacket: '#c0392b', pack: '#7a4a2a', hairColor: '#e0bd70',
+  };
+  const options = { previousHero, defaultHero: DEFAULT_HERO };
+  const shop = new ExplorerShop(storage, null, [], options);
+  assert.deepEqual(shop.appearance(previousHero), previousHero);
+  const { equipped, coins } = shop.snapshot();
+  assert.equal(coins, 30);
+  assert.deepEqual(Object.keys(equipped).sort(), ['hair', 'hat', 'jacket', 'pack']);
+  await shop.equip(equipped.hat);
+  const reopened = new ExplorerShop(storage, null, [], options);
+  assert.equal(reopened.appearance(previousHero).hat, DEFAULT_HERO.hat);
+  assert.equal(reopened.appearance(previousHero).hatColor, DEFAULT_HERO.hatColor);
+  assert.ok(reopened.snapshot().owned.includes(equipped.hat));
+  assert.ok(!reopened.snapshot().equipped.hat);
+});
+
+test('migration keeps the existing balance, purchases and equipped shop pieces', async () => {
+  const storage = device();
+  const original = new ExplorerShop(storage);
+  await original.buy('sahara-hat');
+  await original.equip('sahara-hat');
+  const oldHero = { ...DEFAULT_HERO, hat: 'none', jacket: '#2f6fd6' };
+  const shop = new ExplorerShop(storage, null, [], { previousHero: oldHero, defaultHero: DEFAULT_HERO });
+  assert.equal(shop.snapshot().coins, 0);
+  assert.equal(shop.snapshot().equipped.hat, 'sahara-hat');
+  assert.ok(shop.snapshot().owned.includes('no-hat'));
+  assert.equal(shop.appearance(oldHero).jacket, '#2f6fd6');
+  assert.equal(shop.appearance(oldHero).hatColor, '#d9a66c');
+});

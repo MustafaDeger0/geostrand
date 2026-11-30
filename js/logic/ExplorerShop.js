@@ -7,8 +7,21 @@
   const LOCATION_REWARD = 20;
   const DAILY_REWARD = 35;
   const CATEGORIES = Object.freeze({
-    hat: 'Şapkalar', jacket: 'Kıyafetler', pack: 'Çantalar', pad: 'Pad kapakları',
+    hat: 'Şapkalar', jacket: 'Kıyafetler', pack: 'Çantalar', hair: 'Saç renkleri', pad: 'Pad kapakları',
   });
+  const CLASSIC_HAT_COLORS = [
+    ['kum', 'Kum', '#c9a35a'], ['mavi', 'Okyanus', '#2f6fd6'],
+    ['yesil', 'Orman', '#2e8b57'], ['kirmizi', 'Kızıl', '#c0392b'],
+    ['mor', 'Mor', '#7d4fb5'], ['krem', 'Krem', '#e8dcc4'],
+  ];
+
+  const CLASSIC_HATS = [
+    ['safari', 'Safari şapkası'], ['beanie', 'Klasik bere'], ['cap', 'Klasik kep'],
+  ].flatMap(([hat, title]) => CLASSIC_HAT_COLORS
+    .filter(([color]) => hat !== 'safari' || color !== 'kum')
+    .map(([color, label, shade]) =>
+      ['classic-' + hat + '-' + color, 'hat', title + ' · ' + label, 'Klasik renk seçeneği', 20, shade, { hat, hatColor: shade }]));
+
   const CATALOG = Object.freeze([
     ['sahara-hat', 'hat', 'Sahra şapkası', 'Kum rengi geniş siperlik', 30, '#d9a66c', { hat: 'safari', hatColor: '#d9a66c' }],
     ['polar-hat', 'hat', 'Kutup beresi', 'Buz mavisi, beyaz ponponlu bere', 45, '#79cdee', { hat: 'beanie', hatColor: '#79cdee' }],
@@ -20,6 +33,30 @@
     ['summit-pack', 'pack', 'Zirve çantası', 'Dağ rotaları için gece mavisi', 55, '#355680', { pack: '#355680' }],
     ['dune-pad', 'pad', 'Kumtaşı kapak', 'Pad başlığına sıcak çöl tonları', 40, '#a85e31', {}],
     ['aurora-pad', 'pad', 'Kutup Işığı kapağı', 'Pad başlığına mor ve turkuaz', 70, '#583f80', {}],
+    ['river-bucket', 'hat', 'Nehir balıkçı şapkası', 'Turkuaz kumaş ve aşağı eğimli siperlik', 50, '#388981', { hat: 'safari', hatColor: '#388981' }],
+    ['steppe-ranger', 'hat', 'Bozkır şapkası', 'Geniş kenarlı hardal şapka ve koyu bant', 65, '#b68838', { hat: 'safari', hatColor: '#b68838' }],
+    ['snowline-jacket', 'jacket', 'Kar hattı montu', 'Beyaz şeritli lacivert kış montu', 70, '#395c71', { jacket: '#395c71' }],
+    ['sunset-jacket', 'jacket', 'Gün batımı ceketi', 'Altın şeritli mercan keşif ceketi', 60, '#b9503f', { jacket: '#b9503f' }],
+    ['delta-pack', 'pack', 'Delta çantası', 'Çift cepli su yeşili saha çantası', 55, '#367f76', { pack: '#367f76' }],
+    ['expedition-pack', 'pack', 'Sefer çantası', 'Krem cepli koyu mor dağcı çantası', 70, '#605069', { pack: '#605069' }],
+    ['atlas-pad', 'pad', 'Atlas kapağı', 'Mavi üzerine enlem ve boylam çizgileri', 55, '#315d89', {}],
+    ['violet-hair', 'hair', 'Menekşe', 'Koyu mor saç tonu', 45, '#744c87', { hairColor: '#744c87' }],
+    ['blue-hair', 'hair', 'Gece mavisi', 'Soğuk mavi saç tonu', 45, '#26546e', { hairColor: '#26546e' }],
+    ['no-hat', 'hat', 'Şapkasız', 'Saç modelini şapkasız kullan', 0, '#92a19d', { hat: 'none' }],
+    ...CLASSIC_HATS,
+    ['classic-blue-jacket', 'jacket', 'Okyanus ceketi', 'Klasik mavi', 20, '#2f6fd6', { jacket: '#2f6fd6' }],
+    ['classic-green-jacket', 'jacket', 'Orman ceketi', 'Klasik yeşil', 20, '#2e8b57', { jacket: '#2e8b57' }],
+    ['classic-red-jacket', 'jacket', 'Kızıl ceket', 'Klasik kırmızı', 20, '#c0392b', { jacket: '#c0392b' }],
+    ['classic-purple-jacket', 'jacket', 'Mor ceket', 'Klasik mor', 20, '#7d4fb5', { jacket: '#7d4fb5' }],
+    ['classic-yellow-jacket', 'jacket', 'Hardal ceketi', 'Klasik sarı', 20, '#d9a520', { jacket: '#d9a520' }],
+    ['classic-leather-pack', 'pack', 'Deri çanta', 'Klasik kahverengi', 20, '#7a4a2a', { pack: '#7a4a2a' }],
+    ['classic-navy-pack', 'pack', 'Lacivert çanta', 'Klasik koyu mavi', 20, '#2c3e50', { pack: '#2c3e50' }],
+    ['classic-wine-pack', 'pack', 'Bordo çanta', 'Klasik koyu kırmızı', 20, '#9c2f2f', { pack: '#9c2f2f' }],
+    ['classic-dark-hair', 'hair', 'Koyu kahve', 'Klasik saç tonu', 15, '#2a1b12', { hairColor: '#2a1b12' }],
+    ['classic-copper-hair', 'hair', 'Bakır', 'Klasik saç tonu', 15, '#a8652b', { hairColor: '#a8652b' }],
+    ['classic-gold-hair', 'hair', 'Altın sarısı', 'Klasik saç tonu', 15, '#e0bd70', { hairColor: '#e0bd70' }],
+    ['classic-silver-hair', 'hair', 'Gümüş', 'Klasik saç tonu', 15, '#b9b4ad', { hairColor: '#b9b4ad' }],
+    ['classic-red-hair', 'hair', 'Kızıl', 'Klasik saç tonu', 15, '#c2452f', { hairColor: '#c2452f' }],
   ].map(([id, category, name, description, price, color, appearance]) =>
     Object.freeze({ id, category, name, description, price, color, appearance: Object.freeze(appearance) })));
 
@@ -35,6 +72,7 @@
     return {
       coins: Number.isSafeInteger(record.coins) && record.coins >= 0 ? record.coins : STARTER,
       owned, equipped,
+      styleMigrated: record.styleMigrated === true,
       locations: Array.isArray(record.locations) ? [...new Set(record.locations.filter((id) => typeof id === 'string'))] : [],
       daily: typeof record.daily === 'string' && dateKey.test(record.daily) ? record.daily : '',
     };
@@ -43,26 +81,51 @@
   class ExplorerShop {
     static get storageKey() { return KEY; }
 
-    constructor(storage, locks, locationIds = []) {
+    constructor(storage, locks, locationIds = [], { previousHero, defaultHero } = {}) {
       this.storage = storage;
       this.locks = locks;
       this.locations = new Set(locationIds);
       this.memory = clean();
+      this.previousHero = previousHero;
+      this.defaultHero = defaultHero;
     }
 
     snapshot() {
       if (this.storage) {
         try {
-          return clean(JSON.parse(this.storage.getItem(KEY)) || {});
+          return this._migrateStyle(clean(JSON.parse(this.storage.getItem(KEY)) || {}));
         } catch {
-          return clean();
+          return this._migrateStyle(clean());
         }
       }
-      return clean(this.memory);
+      return this._migrateStyle(clean(this.memory));
+    }
+
+    _migrateStyle(state) {
+      if (state.styleMigrated || !this.defaultHero) return state;
+      const previous = this.previousHero;
+      if (previous) {
+        for (const category of ['hat', 'jacket', 'pack', 'hair']) {
+          const item = CATALOG.find((candidate) => {
+            if (candidate.category !== category) return false;
+            const entries = Object.entries(candidate.appearance);
+            return entries.some(([key, value]) => this.defaultHero[key] !== value)
+              && entries.every(([key, value]) => previous[key] === value);
+          });
+          if (!item) continue;
+          if (!state.owned.includes(item.id)) state.owned.push(item.id);
+          if (!state.equipped[category]) state.equipped[category] = item.id;
+        }
+      }
+      state.styleMigrated = true;
+      return state;
     }
 
     appearance(base, state = this.snapshot()) {
       const result = { ...base };
+      if (this.defaultHero) {
+        for (const field of ['hat', 'hatColor', 'jacket', 'pack', 'hairColor']) result[field] = this.defaultHero[field];
+      }
       for (const id of Object.values(state.equipped)) Object.assign(result, items.get(id).appearance);
       return result;
     }
