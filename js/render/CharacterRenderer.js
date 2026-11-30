@@ -368,7 +368,8 @@
 
   function normalize(a) {
     const out = { ...DEFAULT, ...(a || {}) };
-    if (!OPTIONS.hatColor.includes(out.hatColor)) out.hatColor = DEFAULT.hatColor;
+    const shopColor = GS.SHOP_CATALOG?.some((item) => item.category === 'hat' && item.appearance.hatColor === out.hatColor);
+    if (!OPTIONS.hatColor.includes(out.hatColor) && !shopColor) out.hatColor = DEFAULT.hatColor;
     return out;
   }
 

@@ -2145,3 +2145,44 @@ body.race-mode .race-board-panel {
 .shadow-help { margin: 0; font-size: 13px; line-height: 1.5; }
 #shadow-load { min-height: 44px; white-space: normal; color: #19373a; border-color: #8b7856; background: #fff8; font-size: 13px; }
 #shadow-load:disabled { opacity: .6; cursor: default; }
+
+/* Explorer Market */
+.hub-shop-open .player-hub-card { width: min(780px, 100%); }
+.hub-shop-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.shop-toolbar, .shop-views, .shop-filter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.shop-toolbar { justify-content: space-between; }
+.shop-views { flex: 1 1 auto; }
+.shop-views button, .hub-shop-links button { min-height: 44px; }
+.shop-views button[aria-pressed="true"] { background: #28505a; border-color: #78b5b9; }
+.shop-balance { background: #213a35; border: 1px solid #8b794b; border-radius: 12px; color: #ffdf93; padding: 6px 10px; white-space: nowrap; }
+.shop-filter { margin-top: 14px; color: #d0e0da; font-size: 14px; }
+.shop-filter select { font: inherit; min-height: 44px; max-width: 100%; padding: 6px 10px; color: #f2f6ec; background: #183b41; border: 1px solid #527a7f; border-radius: 9px; }
+.shop-earn, .shop-status { font-size: 14px; margin: 8px 0; }
+.shop-earn { color: #b6ccc3; }
+.shop-status { color: #ffdf93; }
+.shop-status:empty { margin: 0; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 182px), 1fr)); gap: 10px; margin-top: 12px; }
+.shop-item { display: flex; flex-direction: column; min-width: 0; border: 1px solid #40666a; border-radius: 14px; overflow: hidden; background: #15363a; }
+.shop-item.shop-equipped { border-color: #9ac7a1; }
+.shop-preview { position: relative; display: grid; place-items: center; min-height: 112px; padding: 6px 0; background: radial-gradient(ellipse at 50% 38%, var(--item-color), #1a393a 75%); }
+.shop-preview canvas { width: 81px; height: 99px; image-rendering: pixelated; }
+.shop-preview-pad > span:first-child { display: grid; place-items: center; width: 58px; height: 81px; border: 2px solid #e8d2ae; border-left: 6px solid #eee0ba; border-radius: 7px; background: var(--item-color); box-shadow: 3px 4px 0 #111a17; font-size: 26px; transform: rotate(-8deg); }
+.shop-item-body { display: flex; flex-direction: column; flex: 1; padding: 10px; }
+.shop-item h3 { margin: 0; font-size: 16px; }
+.shop-item p { font-size: 13px; color: #c0d1c9; margin: 3px 0 8px; }
+.shop-item button { width: 100%; margin-top: auto; min-height: 44px; }
+.shop-item button:disabled { opacity: .62; cursor: default; }
+.shop-wearing { position: absolute; right: 6px; bottom: 6px; padding: 2px 6px; border-radius: 6px; font-size: 12px; color: #fcfff8; background: #23463d; }
+.shop-empty { grid-column: 1 / -1; margin: 12px 0; }
+.shop-quest-reward { color: inherit; font-weight: 700; }
+#pad[data-cover="dune-pad"] .pad-header { background: linear-gradient(120deg, #5d2b19, #984d27); color: #fff1d2; }
+#pad[data-cover="aurora-pad"] .pad-header { background: linear-gradient(120deg, #40265d, #145e5e); color: #f5eeff; }
+#pad[data-cover="dune-pad"] .pad-location,
+#pad[data-cover="aurora-pad"] .pad-location { color: inherit; }
+@media (max-width: 460px) {
+  .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .shop-item-body { padding: 8px; }
+  .shop-preview { min-height: 96px; }
+  .shop-preview canvas { width: 64px; height: 79px; }
+  .shop-views button { padding-inline: 8px; }
+}
