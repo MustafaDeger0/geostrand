@@ -10,7 +10,14 @@
       this.root.className = 'overlay hidden';
       this.root.innerHTML = `
         <section class="player-hub-card" role="dialog" aria-modal="true" aria-labelledby="hub-title">
-          <header class="hub-header"><h2 id="hub-title"></h2><button type="button" class="btn-ghost icon" id="hub-close" aria-label="Kapat">✕</button></header>
+          <header class="hub-header">
+            <h2 id="hub-title"></h2>
+            <div id="hub-shop-balance" class="shop-balance hidden">
+              <span class="shop-coin-icon" aria-hidden="true">🪙</span>
+              <div><span>Keşif Jetonu</span><b id="shop-coins"></b></div>
+            </div>
+            <button type="button" class="btn-ghost icon" id="hub-close" aria-label="Kapat">✕</button>
+          </header>
           <div id="hub-profile" class="hub-section">
             <div class="hub-identity"><canvas id="hub-portrait" width="120" height="160" aria-hidden="true"></canvas><div><h3 id="hub-name"></h3><p>Kâşif profili · bu cihazda saklanır</p></div></div>
             <div class="hub-stats"><p>En iyi puan <strong id="hub-best"></strong></p><p>Rozetler <strong id="hub-badges"></strong></p><p>Günlük seri <strong id="hub-streak"></strong></p></div>
@@ -39,6 +46,7 @@
       const $ = (id) => doc.getElementById(id);
       this.$ = $;
       this.shopPanel = new GS.ShopPanel($('hub-shop'), {
+        balance: $('shop-coins'),
         onEquip: () => { if (this.onSave) this.onSave(GS.creator.equipped); },
         onProfile: () => this._showView('profile'),
       });
@@ -118,6 +126,7 @@
     _showView(view, shopView = 'market') {
       ['profile', 'shop', 'settings', 'dialogue'].forEach((id) => this.$('hub-' + id).classList.toggle('hidden', id !== view));
       this.root.classList.toggle('hub-shop-open', view === 'shop');
+      this.$('hub-shop-balance').classList.toggle('hidden', view !== 'shop');
       this.$('hub-title').textContent = {
         profile: 'Profilim', shop: 'Kâşif Pazarı', settings: 'Ayarlar', dialogue: 'Bölgeden bir ses',
       }[view];
