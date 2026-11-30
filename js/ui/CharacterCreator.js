@@ -80,6 +80,10 @@
       return HeroStore.load() || GS.CharacterRenderer.normalize();
     }
 
+    get equipped() {
+      return GS.shop ? GS.shop.appearance(this.current) : this.current;
+    }
+
     get hasSaved() {
       return !!HeroStore.load();
     }

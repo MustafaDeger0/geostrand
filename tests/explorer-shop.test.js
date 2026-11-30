@@ -1,0 +1,81 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { ExplorerShop, SHOP_CATALOG } = require('../js/logic/ExplorerShop');
+
+function device() {
+  const data = new Map();
+  return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+}
+
+test('debit and ownership are saved together and one item cannot charge twice', async () => {
+  const storage = device();
+  let queue = Promise.resolve();
+  const locks = { request(_name, apply) {
+    const result = queue.then(apply);
+    queue = result.catch(() => {});
+    return result;
+  } };
+  const a = new ExplorerShop(storage, locks);
+  const b = new ExplorerShop(storage, locks);
+  const results = await Promise.all([a.buy('sahara-hat'), b.buy('sahara-hat')]);
+  assert.equal(results.filter((result) => result.ok).length, 1);
+  assert.deepEqual(new ExplorerShop(storage).snapshot().owned, ['sahara-hat']);
+  assert.equal(b.snapshot().coins, 0);
+  assert.equal((await b.buy('olive-pack')).reason, 'balance');
+  assert.equal((await b.equip('olive-pack')).reason, 'locked');
+});
+
+test('region and daily rewards are awarded once and persist between sessions', async () => {
+  const storage = device();
+  const a = new ExplorerShop(storage, null, ['canyon']);
+  assert.equal((await a.rewardLocation('unknown')).ok, false);
+  assert.equal((await a.rewardLocation('canyon')).coins, 20);
+  assert.equal((await a.rewardDaily('2026-11-30')).coins, 35);
+  const b = new ExplorerShop(storage, null, ['canyon']);
+  assert.equal((await b.rewardLocation('canyon')).ok, false);
+  assert.equal((await b.rewardDaily('2026-11-30')).ok, false);
+  assert.equal((await b.rewardDaily('2026-11-29')).ok, false);
+  assert.equal((await b.rewardDaily('november')).ok, false);
+  assert.equal(b.snapshot().coins, 85);
+});
+
+test('wardrobe replaces only the equipped category and removing a piece restores base appearance', async () => {
+  const shop = new ExplorerShop(device());
+  const base = { hat: 'none', jacket: '#c0392b' };
+  await shop.rewardDaily('2026-11-30');
+  await shop.rewardDaily('2026-12-01');
+  await shop.buy('sahara-hat');
+  await shop.buy('polar-hat');
+  await shop.equip('sahara-hat');
+  assert.equal(shop.appearance(base).hat, 'safari');
+  await shop.equip('polar-hat');
+  assert.equal(shop.appearance(base).hat, 'beanie');
+  assert.equal(shop.appearance(base).jacket, base.jacket);
+  assert.equal(shop.snapshot().equipped.hat, 'polar-hat');
+  await shop.equip('polar-hat');
+  assert.deepEqual(shop.appearance(base), base);
+  assert.equal(shop.snapshot().owned.length, 2);
+});
+
+test('failed writes leave wallet and ownership intact', async () => {
+  const storage = { getItem: () => null, setItem: () => { throw new Error('Quota'); } };
+  const shop = new ExplorerShop(storage);
+  assert.equal((await shop.buy('sahara-hat')).reason, 'storage');
+  assert.equal(shop.snapshot().coins, 30);
+  assert.deepEqual(shop.snapshot().owned, []);
+});
+
+test('outdated records can retain valid purchases without equipping unowned or wrong-category pieces', () => {
+  const storage = device();
+  storage.setItem(ExplorerShop.storageKey, JSON.stringify({
+    coins: 7, owned: ['sahara-hat', 'removed-item', 'sahara-hat'],
+    equipped: { hat: 'polar-hat', pad: 'sahara-hat' },
+  }));
+  const state = new ExplorerShop(storage).snapshot();
+  assert.deepEqual(state.owned, ['sahara-hat']);
+  assert.deepEqual(state.equipped, {});
+  assert.equal(state.coins, 7);
+  assert.equal(new Set(SHOP_CATALOG.map((item) => item.id)).size, SHOP_CATALOG.length);
+});

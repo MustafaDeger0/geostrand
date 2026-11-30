@@ -15,8 +15,13 @@
             <div class="hub-identity"><canvas id="hub-portrait" width="120" height="160" aria-hidden="true"></canvas><div><h3 id="hub-name"></h3><p>Kâşif profili · bu cihazda saklanır</p></div></div>
             <div class="hub-stats"><p>En iyi puan <strong id="hub-best"></strong></p><p>Rozetler <strong id="hub-badges"></strong></p><p>Günlük seri <strong id="hub-streak"></strong></p></div>
             <button type="button" class="btn-signal" id="hub-edit">🧭 Kâşifi düzenle</button>
-            <p class="hub-note">Adını, şapkanı, şapka rengini, saçını ve kıyafetlerini buradan değiştirebilirsin.</p>
+            <div class="hub-shop-links">
+              <button type="button" class="btn-ghost" id="hub-market">🛍 Kâşif Pazarı</button>
+              <button type="button" class="btn-ghost" id="hub-wardrobe">🎒 Dolabım</button>
+            </div>
+            <p class="hub-note">Kâşifi düzenle ile temel görünümünü değiştir. Takılı mağaza parçalarını Dolabım’dan çıkarabilirsin.</p>
           </div>
+          <div id="hub-shop" class="hub-section hidden"></div>
           <div id="hub-settings" class="hub-section">
             <p>Ses ayarların bu cihazda hatırlanır.</p>
             <label class="hub-mute"><input type="checkbox" id="hub-mute"> Tüm sesleri kapat</label>
@@ -33,6 +38,12 @@
       doc.body.appendChild(this.root);
       const $ = (id) => doc.getElementById(id);
       this.$ = $;
+      this.shopPanel = new GS.ShopPanel($('hub-shop'), {
+        onEquip: () => { if (this.onSave) this.onSave(GS.creator.equipped); },
+        onProfile: () => this._showView('profile'),
+      });
+      $('hub-market').addEventListener('click', () => this._showView('shop'));
+      $('hub-wardrobe').addEventListener('click', () => this._showView('shop', 'wardrobe'));
       $('hub-close').addEventListener('click', () => this.close());
       $('hub-goodbye').addEventListener('click', () => this.close());
       $('hub-full').addEventListener('click', () => GS.toggleFullscreen());
@@ -59,7 +70,7 @@
         this.root.classList.add('hidden');
         GS.creator.open({
           mode: 'edit',
-          onSave: (hero) => { if (this.onSave) this.onSave(hero); },
+          onSave: () => { if (this.onSave) this.onSave(GS.creator.equipped); },
           onClose: () => {
             if (!this.isOpen) return;
             this._profile();
@@ -86,9 +97,7 @@
       this.returnFocus = this.doc.activeElement;
       this.onSave = onSave; this.onClose = onClose;
       this.isOpen = true;
-      ['profile', 'settings', 'dialogue'].forEach((id) => this.$('hub-' + id).classList.toggle('hidden', id !== view));
-      this.$('hub-title').textContent = { profile: 'Profilim', settings: 'Ayarlar', dialogue: 'Bölgeden bir ses' }[view];
-      if (view === 'profile') this._profile();
+      this._showView(view);
       if (view === 'settings') {
         const settings = GS.audio.getSettings();
         this.root.querySelectorAll('[data-channel]').forEach((input) => {
@@ -106,8 +115,19 @@
       this.root.classList.remove('hidden');
       this.$('hub-close').focus();
     }
+    _showView(view, shopView = 'market') {
+      ['profile', 'shop', 'settings', 'dialogue'].forEach((id) => this.$('hub-' + id).classList.toggle('hidden', id !== view));
+      this.root.classList.toggle('hub-shop-open', view === 'shop');
+      this.$('hub-title').textContent = {
+        profile: 'Profilim', shop: 'Kâşif Pazarı', settings: 'Ayarlar', dialogue: 'Bölgeden bir ses',
+      }[view];
+      if (view === 'profile') this._profile();
+      if (view === 'shop') this.shopPanel.open(shopView);
+      this.root.querySelector('.player-hub-card').scrollTop = 0;
+      this.$('hub-close').focus();
+    }
     _profile() {
-      const hero = GS.creator.current, summary = GS.achievements.summary();
+      const hero = GS.creator.equipped, summary = GS.achievements.summary();
       this.$('hub-name').textContent = hero.name;
       GS.CharacterRenderer.drawPortrait(this.$('hub-portrait'), hero);
       this.$('hub-best').textContent = GS.readBestScore().toLocaleString('tr-TR');

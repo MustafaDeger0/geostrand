@@ -177,7 +177,7 @@
     }
 
     _renderHero() {
-      const hero = GS.creator.current;
+      const hero = GS.creator.equipped;
       GS.CharacterRenderer.drawPortrait(this.el.heroCanvas, hero);
       this.el.heroName.textContent = hero.name;
     }
@@ -201,7 +201,7 @@
         GS.creator.open({ mode: 'edit', onSave: () => this._renderHero() });
       });
       this.el.quickBtn.addEventListener('click', () => this._quick());
-      this.el.create.addEventListener('click', () => this._enter(() => this.net.createRoom(GS.creator.current), 'room'));
+      this.el.create.addEventListener('click', () => this._enter(() => this.net.createRoom(GS.creator.equipped), 'room'));
       this.el.join.addEventListener('click', () => {
         const code = this.el.joinCode.value.trim().toUpperCase();
         if (code.length !== 4) {
@@ -209,7 +209,7 @@
           this.el.joinCode.focus();
           return;
         }
-        this._enter(() => this.net.joinRoom(code, GS.creator.current), 'room');
+        this._enter(() => this.net.joinRoom(code, GS.creator.equipped), 'room');
       });
       this.el.joinCode.addEventListener('input', () => {
         this.el.joinCode.value = this.el.joinCode.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -265,7 +265,7 @@
     }
 
     _quick() {
-      this._enter(() => this.net.quickJoin(GS.creator.current), 'quick');
+      this._enter(() => this.net.quickJoin(GS.creator.equipped), 'quick');
     }
 
     async _enter(fn, view) {

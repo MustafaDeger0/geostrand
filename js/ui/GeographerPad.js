@@ -71,6 +71,7 @@
     /** @param {object|null} clue Az önce incelenen ipucu (P ile açılırsa null) */
     open(clue) {
       this._highlight(clue ? clue.id : null);
+      this.el.root.dataset.cover = GS.shop?.snapshot().equipped.pad || '';
       if (clue && clue.id === 'sunstick') this.doc.getElementById('shadow-guide').open = true;
       if (this.isOpen) return;
       this._returnFocus = this.doc.activeElement;
@@ -178,6 +179,7 @@
             <div class="badges">${badges}</div>
             <p class="summary">${escapeHtml(reveal.summary)}</p>
             <p class="points">+${reveal.points} puan${reveal.fast ? ' · hızlı çözüm bonusu' : ''}</p>
+            <p class="shop-quest-reward" role="status" hidden></p>
           </div>
           <button type="button" class="btn-signal" id="pad-next">${reveal.nextLabel || '🛩️ Sonraki bölgeye uç'}</button>`;
         this.doc.getElementById('pad-next').addEventListener('click', () => this.bus.emit(GS.EVENTS.LEVEL_NEXT));

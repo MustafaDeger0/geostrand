@@ -57,7 +57,7 @@
       this.score = new GS.ScoreKeeper(C.SCORE);
 
       // --- Dünya, oyuncu, kamera -----------------------------------------
-      this.hero = GS.creator.current;
+      this.hero = GS.creator.equipped;
       this.spawn = { x: C.WORLD.width / 2, y: C.WORLD.height / 2 };
       this.physics.world.setBounds(0, 0, C.WORLD.width, C.WORLD.height);
       this.player = new GS.Player(this, this.spawn.x, this.spawn.y, C.PLAYER, this.hero);
@@ -413,6 +413,18 @@
         fast: scored.fast,
         nextLabel: dailyLast ? '🏁 Sonuçları gör' : null,
       });
+      if (!this.learning && GS.shop) {
+        const status = this.pad.el.result.querySelector('.shop-quest-reward');
+        const rewards = [GS.shop.rewardLocation(loc.id)];
+        if (dailyLast) rewards.push(GS.shop.rewardDaily(this.daily.key));
+        Promise.all(rewards).then((results) => {
+          const coins = results.reduce((sum, item) => sum + (item.coins || 0), 0);
+          if (coins && status?.isConnected) {
+            status.textContent = '🪙 +' + coins + ' Keşif Jetonu';
+            status.hidden = false;
+          }
+        }).catch(() => { /* Progress remains valid if the device cannot save tokens. */ });
+      }
     }
 
     /**

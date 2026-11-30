@@ -36,6 +36,7 @@
   GS.achievements = new GS.Achievements(safeStorage());
   GS.trophies = new GS.Trophies(document, GS.achievements);
   GS.daily = new GS.DailyChallenge(document);
+  GS.shop = new GS.ExplorerShop(safeStorage(), navigator.locks, GS.LOCATIONS.map((location) => location.id));
   GS.hub = new GS.PlayerHub(document);
   GS.dailyRun = null;
   GS.learningMode = false;
@@ -183,7 +184,7 @@
   function playStory() {
     intro.classList.add('hidden');
     GS.cutscene.play({
-      hero: GS.creator.current,
+      hero: GS.creator.equipped,
       launchGame: () => launch(true),
     });
   }
@@ -342,6 +343,10 @@
   document.getElementById('btn-full').addEventListener('click', () => GS.toggleFullscreen());
   document.getElementById('btn-guide').addEventListener('click', () => GS.guide.open('play'));
   document.getElementById('btn-hero').addEventListener('click', () => GS.hub.open('profile'));
+  document.getElementById('btn-market').addEventListener('click', () => {
+    const raceLoading = document.getElementById('btn-race').disabled;
+    if (!GS.hub.isOpen && !GS._startingDaily && !raceLoading) GS.hub.open('shop');
+  });
   document.getElementById('btn-settings').addEventListener('click', () => GS.hub.open('settings'));
   document.addEventListener('keydown', function onIntroKey(e) {
     if (GS.game) {
