@@ -52,8 +52,9 @@
       this.limiter.connect(ctx.destination);
 
       this.master = this._gain(this.limiter);
+      this.musicDucking = this._gain(this.master);
       this.buses = {
-        music: this._gain(this.master),
+        music: this._gain(this.musicDucking),
         ambience: this._gain(this.master),
         sfx: this._gain(this.master),
       };
@@ -63,7 +64,7 @@
       this.reverb.buffer = makeImpulse(ctx, 2.6);
       this.reverbReturn = this._gain(this.master, 0.32);
       this.reverb.connect(this.reverbReturn);
-      this.buses.music.connect(this.reverb);
+      this.musicDucking.connect(this.reverb);
 
       this.white = makeWhiteNoise(ctx, 2);
 
@@ -147,7 +148,7 @@
     // ================================================================== //
 
     /**
-     * @param {string} name 'interact'|'padOpen'|'correct'|'wrong'|'item'|'loot'|'death'|'arrive'|'click'
+     * @param {string} name 'interact'|'padOpen'|'correct'|'celebration'|'wrong'|'item'|'loot'|'death'|'arrive'|'click'
      *   açılış animasyonu: 'alarm'|'static'|'charge'|'blast'|'thud'|'radio'|'focus'|'bip'|'type'
      */
     sfx(name) {
@@ -169,6 +170,22 @@
           [72, 76, 79, 84].forEach((m, i) => this.tone(out, 'triangle', mtof(m), mtof(m), t + i * 0.09, 0.35, 0.1));
           this.tone(this.reverb, 'sine', mtof(84), mtof(84), t + 0.3, 0.8, 0.06);
           break;
+        case 'celebration': {
+          if (this.muted || !this.settings.master || !this.settings.sfx) break;
+          // Üç yıldızın girişini izleyen, son akorda çözülen kısa fanfar.
+          const duck = this.musicDucking.gain;
+          duck.cancelScheduledValues(t);
+          duck.setTargetAtTime(0.28, t, 0.03);
+          duck.setTargetAtTime(1, t + 1.26, 0.26);
+          const melody = [[67, 0], [72, .13], [76, .26], [79, .42], [84, .62]];
+          for (const [note, offset] of melody) {
+            this.tone(out, 'triangle', mtof(note), mtof(note), t + offset, offset > .6 ? .72 : .33, .13);
+          }
+          for (const note of [48, 60, 64, 67]) {
+            this.tone(out, 'sine', mtof(note), mtof(note), t + .62, .75, .065);
+          }
+          break;
+        }
         case 'wrong': // iki inen nota (sert değil, uyarıcı)
           this.tone(out, 'square', mtof(64), mtof(64), t, 0.16, 0.035, 1400);
           this.tone(out, 'square', mtof(59), mtof(57), t + 0.16, 0.35, 0.035, 1200);

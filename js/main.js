@@ -291,6 +291,7 @@
     }
     const scene = activeScene();
     if (scene) {
+      if (scene.hud.celebrationOpen) return scene.hud.closeCelebration();
       if (!hidden('gameover')) return GS.returnToMainMenu();
       if (scene.pad.isOpen) return scene.pad.close();
       if (scene.menu.isOpen) return scene.menu.close();
@@ -305,7 +306,7 @@
     GS.audio.pause();
     const scene = activeScene();
     if (scene && scene.scene.key === 'GameScene' && !scene.cinematic && !scene.survival.isDead
-      && !scene.menu.isOpen && !scene.traveling) {
+      && !scene.menu.isOpen && !scene.traveling && !scene.hud.celebrationOpen) {
       scene.pad.close();
       scene.menu.open();
     }
