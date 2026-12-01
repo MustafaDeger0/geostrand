@@ -429,74 +429,80 @@
 
   <!-- ================= BAŞLANGIÇ EKRANI ================= -->
   <div id="intro" class="screen intro">
-    <!-- intro-fit: her ekrana kaydırmasız sığar (CSS + main.js → fitIntro) -->
-    <div class="intro-fit" id="intro-fit">
-    <div class="intro-text">
-      <h1 class="wordmark">GeoStrand</h1>
-      <p class="subtitle">Enlemden Kaçış</p>
-      <p class="lead"><b>2080.</b> Bir ışınlanma kazası Dr. Geo'yu dünyanın bilinmeyen bir köşesine fırlattı. Çevreni incele, nerede olduğunu bul ve kurtarma helikopterine doğru koordinatı gönder.</p>
-      <ol class="steps">
-        <li><b>İncele</b><span>Ağacı, toprağı ve güneş çubuğunun gölgesini incele: <span class="kb-only"><kbd>WASD</kbd> ile yürü, <kbd>E</kbd> ile incele.</span><span class="touch-only">kaydırarak yürü ya da nesneye dokun.</span></span></li>
-        <li><b>Tahmin et</b><span>Pad'de yarım küreyi, iklimi ve enlemi seç.</span></li>
-        <li><b>Kurtul</b><span>Doğruysa çantana su ve ısı eklenir. Yanlışsa barların hızla düşer.</span></li>
-        <li><b>Ustalaş</b><span>Bölge 3'te yer şekli, Bölge 5'te kıta soruları açılır.</span></li>
-      </ol>
-      <div class="intro-actions">
-        <button type="button" class="btn-signal" id="btn-start">Göreve başla</button>
-        <button type="button" class="btn-ghost" id="btn-learn">Öğrenme modu · uygulamalı eğitim</button>
-        <button type="button" class="btn-signal alt" id="btn-race">🌍 Çevrim içi yarış</button>
-        <button type="button" class="btn-daily" id="btn-daily">
-          <span class="bd-icon" aria-hidden="true">📅</span>
-          <span class="bd-text"><b>Günlük meydan okuma</b><small id="daily-status">Bugün herkese aynı 5 bölge</small></span>
-          <span class="bd-streak hidden" id="daily-streak" title="Üst üste katıldığın gün">🔥 0</span>
-        </button>
-        <button type="button" class="btn-ghost" id="btn-trophies">🏅 Rozetler <span class="bt-count" id="trophy-count"></span></button>
-        <button type="button" class="btn-ghost" id="btn-hero">👤 Profilim</button>
-        <button type="button" class="btn-ghost" id="btn-market">🛍 Mağaza</button>
-        <button type="button" class="btn-ghost" id="btn-settings">⚙ Ayarlar</button>
-        <button type="button" class="btn-ghost" id="btn-guide">📖 Rehber</button>
-        <button type="button" class="btn-ghost icon" id="btn-full" aria-label="Tam ekran">⛶</button>
-      </div>
-      <p class="net-msg hidden" id="intro-net-msg" role="alert"></p>
-      <p class="fine" id="intro-best"><span class="kb-only">Enter ile de başlayabilirsin. Oyun müzikli; <kbd>M</kbd> ile sesi kapatabilirsin.</span><span class="touch-only">Telefonu yatay ya da dikey tutabilirsin. Oyun müzikli; 🔊 ile sesi kapatabilirsin.</span></p>
-    </div>
-
-    <!-- Dünya: enlem çizgileri ve bilinmeyen konumdan gelen sinyal -->
-    <svg class="globe" viewBox="0 0 400 400" aria-hidden="true">
-      <defs>
-        <clipPath id="globe-clip"><circle cx="200" cy="200" r="170"/></clipPath>
-      </defs>
-      <circle cx="200" cy="200" r="170" class="g-sea"/>
-      <g clip-path="url(#globe-clip)">
-        <g class="g-meridians">
-          <ellipse cx="200" cy="200" rx="40" ry="170"/>
-          <ellipse cx="200" cy="200" rx="95" ry="170"/>
-          <ellipse cx="200" cy="200" rx="140" ry="170"/>
-          <line x1="200" y1="30" x2="200" y2="370"/>
-        </g>
-        <g class="g-lats">
-          <line x1="20" y1="115" x2="380" y2="115"/>
-          <line x1="20" y1="157" x2="380" y2="157"/>
-          <line x1="20" y1="243" x2="380" y2="243"/>
-          <line x1="20" y1="285" x2="380" y2="285"/>
-        </g>
-        <line x1="20" y1="200" x2="380" y2="200" class="g-equator"/>
-        <path d="M70 150 q30 -40 70 -10 t60 20 q20 30 -10 50 t-60 10 q-40 -10 -60 -70z M230 230 q40 -20 70 10 t20 50 q-20 30 -60 20 t-30 -80z M250 90 q30 -10 60 10 t10 30 q-30 10 -60 0z" class="g-land"/>
-      </g>
-      <!-- Enlem etiketleri çemberin dışında (kesilmesin) -->
-      <g class="g-lat-labels">
-        <text x="356" y="119">60° K</text><text x="372" y="161">30° K</text>
-        <text x="372" y="247">30° G</text><text x="356" y="289">60° G</text>
-      </g>
-      <text x="22" y="204" class="g-label">Ekvator 0°</text>
-      <circle cx="200" cy="200" r="170" class="g-rim"/>
-      <g class="g-signal" transform="translate(262 128)">
-        <circle r="10" class="pulse"/>
-        <circle r="10" class="pulse delay"/>
-        <circle r="7" class="dot"/>
-        <text y="4" class="q">?</text>
-      </g>
-    </svg>
+    <div class="intro-layout">
+      <header class="intro-brand">
+        <h1 class="wordmark">GeoStrand</h1>
+        <p class="subtitle">Enlemden Kaçış</p>
+      <p class="lead"><b>2080.</b> Dr. Geo bir ışınlanma kazasıyla bilinmeyen bir bölgeye düştü. İpuçlarını incele, konumunu bul ve kurtarma helikopterini çağır.</p>
+        <!-- Dünya: enlem çizgileri ve bilinmeyen konumdan gelen sinyal -->
+        <svg class="globe" viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <clipPath id="globe-clip"><circle cx="200" cy="200" r="170"/></clipPath>
+          </defs>
+          <circle cx="200" cy="200" r="170" class="g-sea"/>
+          <g clip-path="url(#globe-clip)">
+            <g class="g-meridians">
+              <ellipse cx="200" cy="200" rx="40" ry="170"/>
+              <ellipse cx="200" cy="200" rx="95" ry="170"/>
+              <ellipse cx="200" cy="200" rx="140" ry="170"/>
+              <line x1="200" y1="30" x2="200" y2="370"/>
+            </g>
+            <g class="g-lats">
+              <line x1="20" y1="115" x2="380" y2="115"/>
+              <line x1="20" y1="157" x2="380" y2="157"/>
+              <line x1="20" y1="243" x2="380" y2="243"/>
+              <line x1="20" y1="285" x2="380" y2="285"/>
+            </g>
+            <line x1="20" y1="200" x2="380" y2="200" class="g-equator"/>
+            <path d="M70 150 q30 -40 70 -10 t60 20 q20 30 -10 50 t-60 10 q-40 -10 -60 -70z M230 230 q40 -20 70 10 t20 50 q-20 30 -60 20 t-30 -80z M250 90 q30 -10 60 10 t10 30 q-30 10 -60 0z" class="g-land"/>
+          </g>
+          <!-- Enlem etiketleri çemberin dışında (kesilmesin) -->
+          <g class="g-lat-labels">
+            <text x="356" y="119">60° K</text><text x="372" y="161">30° K</text>
+            <text x="372" y="247">30° G</text><text x="356" y="289">60° G</text>
+          </g>
+          <text x="22" y="204" class="g-label">Ekvator 0°</text>
+          <circle cx="200" cy="200" r="170" class="g-rim"/>
+          <g class="g-signal" transform="translate(262 128)">
+            <circle r="10" class="pulse"/>
+            <circle r="10" class="pulse delay"/>
+            <circle r="7" class="dot"/>
+            <text y="4" class="q">?</text>
+          </g>
+        </svg>
+      </header>
+      <section class="intro-menu" aria-label="Ana menü">
+        <h2>Oyun modları</h2>
+        <div class="intro-modes">
+          <button type="button" class="btn-signal" id="btn-start">Göreve başla</button>
+          <button type="button" class="btn-ghost" id="btn-learn">Öğrenme modu</button>
+          <button type="button" class="btn-signal alt" id="btn-race">🌍 Çevrim içi yarış</button>
+          <button type="button" class="btn-daily" id="btn-daily">
+            <span class="bd-icon" aria-hidden="true">📅</span>
+            <span class="bd-text"><b>Günlük meydan okuma</b><small id="daily-status">Bugün herkese aynı 5 bölge</small></span>
+            <span class="bd-streak hidden" id="daily-streak" title="Üst üste katıldığın gün">🔥 0</span>
+          </button>
+        </div>
+        <div class="intro-tools" role="group" aria-label="Kâşif ve ayarlar">
+          <button type="button" class="btn-ghost" id="btn-trophies"><span class="intro-tool-icon" aria-hidden="true">🏅</span> Rozetler <span class="bt-count" id="trophy-count"></span></button>
+          <button type="button" class="btn-ghost" id="btn-hero"><span class="intro-tool-icon" aria-hidden="true">👤</span> Profilim</button>
+          <button type="button" class="btn-ghost" id="btn-market"><span class="intro-tool-icon" aria-hidden="true">🛍</span> Mağaza</button>
+          <button type="button" class="btn-ghost" id="btn-settings"><span class="intro-tool-icon" aria-hidden="true">⚙</span> Ayarlar</button>
+          <button type="button" class="btn-ghost" id="btn-guide"><span class="intro-tool-icon" aria-hidden="true">📖</span> Rehber</button>
+          <button type="button" class="btn-ghost" id="btn-full"><span class="intro-tool-icon" aria-hidden="true">⛶</span> Tam ekran</button>
+        </div>
+        <p class="net-msg hidden" id="intro-net-msg" role="alert"></p>
+        <p class="fine" id="intro-best"><span class="kb-only">Enter ile de başlayabilirsin. Oyun müzikli; <kbd>M</kbd> ile sesi kapatabilirsin.</span><span class="touch-only">Ses ayarlarını Ayarlar’dan değiştirebilirsin.</span></p>
+      </section>
+      <details class="intro-how">
+        <summary>Nasıl oynanır?</summary>
+        <ol class="steps">
+          <li><b>İncele</b><span>Ağacı, toprağı ve güneş çubuğunun gölgesini incele: <span class="kb-only"><kbd>WASD</kbd> ile yürü, <kbd>E</kbd> ile incele.</span><span class="touch-only">kaydırarak yürü ya da nesneye dokun.</span></span></li>
+          <li><b>Tahmin et</b><span>Pad'de yarım küreyi, iklimi ve enlemi seç.</span></li>
+          <li><b>Kurtul</b><span>Doğruysa çantana su ve ısı eklenir. Yanlışsa barların hızla düşer.</span></li>
+          <li><b>Ustalaş</b><span>Bölge 3'te yer şekli, Bölge 5'te kıta soruları açılır.</span></li>
+        </ol>
+      </details>
     </div>
   </div>
 
