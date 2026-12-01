@@ -433,7 +433,7 @@
       const status = this.pad.el.result.querySelector('.shop-quest-reward');
       const next = this.pad.el.result.querySelector('#pad-next');
       next.disabled = true;
-      const rewards = [GS.shop.rewardLocation(loc.id, { repeatable: !this.daily })];
+      const rewards = [GS.shop.rewardLocation(loc.id, { stars: scored.stars, repeatable: !this.daily })];
       if (dailyLast) rewards.push(GS.shop.rewardDaily(this.daily.key));
       this.shopReward = Promise.allSettled(rewards).then((results) => {
         if (!this.sys.isActive() || !status.isConnected) return;

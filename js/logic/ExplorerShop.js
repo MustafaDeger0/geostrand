@@ -4,7 +4,7 @@
 
   const KEY = 'geostrand-explorer-shop-v1';
   const STARTER = 30;
-  const LOCATION_REWARD = 20;
+  const REGION_REWARDS = [0, 5, 10, 20];
   const DAILY_REWARD = 35;
   const CATEGORIES = Object.freeze({
     hat: 'Şapkalar', jacket: 'Kıyafetler', pack: 'Çantalar', hair: 'Saç renkleri', pad: 'Pad kapakları',
@@ -155,14 +155,15 @@
       });
     }
 
-    rewardLocation(id, { repeatable = false } = {}) {
+    rewardLocation(id, { stars, repeatable = false } = {}) {
+      const coins = Number.isInteger(stars) ? REGION_REWARDS[stars] : 0;
       return this._change((state) => {
-        if (!this.locations.has(id)) return { ok: false };
+        if (!coins || !this.locations.has(id)) return { ok: false };
         const first = !state.locations.includes(id);
         if (!first && !repeatable) return { ok: false };
         if (first) state.locations.push(id);
-        state.coins += LOCATION_REWARD;
-        return { ok: true, coins: LOCATION_REWARD, balance: state.coins };
+        state.coins += coins;
+        return { ok: true, coins, balance: state.coins };
       });
     }
 
