@@ -79,6 +79,10 @@
           vx = touch.x;
           vy = touch.y;
           speedRatio = Math.min(1, Math.hypot(vx, vy));
+        } else if ((vx || vy) && this.scene.previewView) {
+          const direction = this.scene.previewView.screenVector(vx, vy);
+          vx = direction.x;
+          vy = direction.y;
         }
       }
 

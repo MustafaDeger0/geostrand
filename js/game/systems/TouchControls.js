@@ -148,8 +148,9 @@
     /** Kısa dokunuş: dokunulan nesneye ya da noktaya yürü */
     _tap(pointer) {
       const cam = this.scene.cameras.main;
-      const p = cam.getWorldPoint(pointer.x, pointer.y);
-      const target = this._objectAt(p.x, p.y);
+      const preview = this.scene.previewView;
+      const p = preview ? preview.groundPoint(pointer.x, pointer.y) : cam.getWorldPoint(pointer.x, pointer.y);
+      const target = preview ? preview.pickTarget(pointer.x, pointer.y) : this._objectAt(p.x, p.y);
       if (target) {
         this.moveTo = { x: target.x, y: target.y + target.displayHeight * 0.25, target };
       } else {
@@ -210,13 +211,18 @@
           const len = Math.hypot(this.stick.ox, this.stick.oy);
           this.vector.x = (this.stick.ox / len) * Math.min(1, k);
           this.vector.y = (this.stick.oy / len) * Math.min(1, k);
+          if (this.scene.previewView) {
+            Object.assign(this.vector, this.scene.previewView.screenVector(this.vector.x, this.vector.y));
+          }
         }
         return this.vector;
       }
 
       // 2) Fare basılı + sürükleniyor: imlece doğru yürü (kamera kaysa da imlecin dünyadaki yeri)
       if (this.follow) {
-        const p = this.scene.cameras.main.getWorldPoint(this.follow.x, this.follow.y);
+        const preview = this.scene.previewView;
+        const p = preview ? preview.groundPoint(this.follow.x, this.follow.y)
+          : this.scene.cameras.main.getWorldPoint(this.follow.x, this.follow.y);
         const fx = p.x - this.player.x;
         const fy = p.y - this.player.y;
         const fd = Math.hypot(fx, fy);

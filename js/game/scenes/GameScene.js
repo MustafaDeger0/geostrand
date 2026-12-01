@@ -43,17 +43,20 @@
     create() {
       const C = GS.CONFIG;
       this.cfg = C;
+      this.preview3D = this.scene.key === 'GameScene' && !!GS.preview3D;
+      this.previewView = null;
 
       // --- Mantık katmanı (Phaser'dan bağımsız) --------------------------
       this.bus = new GS.EventBus();
       this.survival = new GS.SurvivalSystem(C.SURVIVAL, this.bus, GS.EVENTS);
-      this.dayNight = new GS.DayNightCycle(C.DAY_NIGHT);
+      this.dayNight = new GS.DayNightCycle(this.preview3D ? { ...C.DAY_NIGHT, startHour: 12 } : C.DAY_NIGHT);
       this.inventory = new GS.Inventory(C.INVENTORY.starting);
       this.evaluator = new GS.PredictionEvaluator({
         latitudeTolerance: C.PREDICTION.latitudeTolerance,
         climates: GS.CLIMATES,
       });
-      this.locations = new GS.LocationManager(GS.LOCATIONS);
+      const locations = this.preview3D ? GS.LOCATIONS.filter((loc) => loc.id === 'antalya') : GS.LOCATIONS;
+      this.locations = new GS.LocationManager(locations);
       this.score = new GS.ScoreKeeper(C.SCORE);
 
       // --- Dünya, oyuncu, kamera -----------------------------------------
@@ -124,7 +127,7 @@
       this.dailyResults = [];
       this._dailyDone = false;
       this.learning = this.scene.key === 'GameScene' && !!GS.learningMode;
-      if (this.scene.key === 'GameScene') GS.achievements.runStart();
+      if (this.scene.key === 'GameScene' && !this.preview3D) GS.achievements.runStart();
       if (this.learning) this.coach = new GS.LearningCoach(document, () => this._openPad());
       this._begin();
       if (this.daily && this.daily.message) this.hud.toast(this.daily.message, 'info');
@@ -264,10 +267,11 @@
 
       // 4) Görsel güncellemeler
       this.world.update(this.dayNight.lightLevel);
-      this.lighting.update(this.dayNight.darkness, this.player);
+      if (this.previewView) this.previewView.render(time, !blocked);
+      else this.lighting.update(this.dayNight.darkness, this.player);
       this.weatherFX.update(dt);
       this.hud.render(this._hudView());
-      this.indicators.update(this.cameras.main, this.world.interactables, !blocked && this.showArrows);
+      this.indicators.update(this.cameras.main, this.world.interactables, !blocked && this.showArrows, this.previewView);
 
       // 5) Ses: ortam karışımı + ayak sesleri (müzik kendi zamanlayıcısıyla çalar)
       this.audio.update(dt, {
@@ -411,7 +415,7 @@
         stars: scored.stars,
         points: scored.points,
         fast: scored.fast,
-        nextLabel: dailyLast ? '🏁 Sonuçları gör' : null,
+        nextLabel: this.preview3D ? 'Ana menüye dön' : dailyLast ? '🏁 Sonuçları gör' : null,
       });
       if (!this.learning && GS.shop) {
         const status = this.pad.el.result.querySelector('.shop-quest-reward');
@@ -537,6 +541,10 @@
      */
     _travelToNext() {
       if (this.traveling) return;
+      if (this.preview3D) {
+        GS.returnToMainMenu();
+        return;
+      }
       this.traveling = true;
       this.pad.close();
       const final = !!this.daily && this.dailyResults.length >= GS.Daily.REGIONS;
@@ -606,8 +614,12 @@
       const n = this.locations.levelNumber;
       const tiers = this.cfg.PROGRESSION.tiers;
       const tier = GS.Progression.tierFor(n, tiers);
-      const weather = GS.WEATHERS[GS.WeatherPicker.pick(location.climate, tier.weatherChance, GS.CLIMATE_WEATHER)];
-      this._buildLocation(location, tier, weather, { crates: tier.crates, label: `Bölge ${n}`, levelNumber: n });
+      const weather = this.preview3D ? GS.WEATHERS.clear
+        : GS.WEATHERS[GS.WeatherPicker.pick(location.climate, tier.weatherChance, GS.CLIMATE_WEATHER)];
+      const options = this.preview3D
+        ? { crates: 0, label: '3D keşif', levelNumber: n, seed: 50375 }
+        : { crates: tier.crates, label: `Bölge ${n}`, levelNumber: n };
+      this._buildLocation(location, tier, weather, options);
       this._afterLocationLoaded(n, tier, weather);
     }
 
@@ -668,7 +680,7 @@
 
       this.player.setPosition(this.spawn.x, this.spawn.y);
       this.player.body.reset(this.spawn.x, this.spawn.y);
-      const build = () => this.worldBuilder.build(location, clues, this.spawn, { crates });
+      const build = () => this.worldBuilder.build(location, clues, this.spawn, { crates, capturePreview: this.preview3D });
       if (seed === undefined) {
         this.world = build();
       } else {
@@ -693,6 +705,31 @@
       this.weatherFX.set(weather);
       this.audio.setClimate(location.climate, weather);
       this.audio.sfx('arrive');
+      if (this.preview3D) this._openPreviewView();
+    }
+
+    _openPreviewView() {
+      const fallback = () => {
+        this._closePreviewView();
+        this.hud.setRegion(this.locations.levelNumber, 'Öğrenme modu · ceza yok');
+        this.hud.toast('3D görünüm açılamadı. Bölgeyi 2D olarak keşfedebilirsin.', 'info');
+      };
+      try {
+        this.previewView = new GS.Region3DView(this, fallback);
+        this.previewView.mount(this.world);
+        this.cameras.main.setVisible(false);
+        this.hud.setRegion(this.locations.levelNumber, '3D prototip · ceza yok');
+      } catch (err) {
+        console.warn('GeoStrand 3D:', err);
+        fallback();
+      }
+    }
+
+    _closePreviewView() {
+      if (!this.previewView) return;
+      this.previewView.destroy();
+      this.previewView = null;
+      this.cameras.main?.setVisible(true);
     }
 
     /**
@@ -805,6 +842,7 @@
         onSave: (appearance) => {
           this.hero = appearance;
           this.player.setAppearance(appearance);
+          this.previewView?.setAppearance(appearance);
           this.hud.setHero(appearance);
           this.hud.toast(`${appearance.name} hazır!`, 'success');
         },
@@ -842,6 +880,7 @@
 
     /** Sahne kapanırken DOM dinleyicilerini temizle (restart'ta çift kayıt olmasın) */
     _teardown() {
+      this._closePreviewView();
       window.clearTimeout(this._travelTimer);
       if (this._travelSkipOff) this._travelSkipOff();
       if (this.coach) this.coach.destroy();

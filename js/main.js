@@ -194,15 +194,16 @@
     }
   }
 
-  function startLearning() {
+  function startLearning(preview3D = false) {
     if (GS.hub.isOpen || GS.game || GS._startingDaily || GS.cutscene.isPlaying || GS.creator.isOpen || GS.lobby.isOpen || GS.guide.isOpen || GS.trophies.isOpen) return;
     GS.audio.init();
     if (!GS.creator.hasSaved) {
-      GS.creator.open({ mode: 'start', onSave: startLearning });
+      GS.creator.open({ mode: 'start', onSave: () => startLearning(preview3D) });
       return;
     }
     GS.dailyRun = null;
     GS.learningMode = true;
+    GS.preview3D = preview3D;
     launch(false, 'GameScene');
   }
 
@@ -317,7 +318,8 @@
   };
 
   document.getElementById('btn-start').addEventListener('click', start);
-  document.getElementById('btn-learn').addEventListener('click', startLearning);
+  document.getElementById('btn-learn').addEventListener('click', () => startLearning());
+  document.getElementById('btn-region3d').addEventListener('click', () => startLearning(true));
   document.getElementById('btn-daily').addEventListener('click', startDaily);
   document.getElementById('btn-trophies').addEventListener('click', () => GS.trophies.open(refreshIntroBadges));
   document.getElementById('btn-full').addEventListener('click', () => GS.toggleFullscreen());
