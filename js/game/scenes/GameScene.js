@@ -285,7 +285,8 @@
 
     /** Zaman tamamen durur mu? (menü, rehber, karakter oluşturucu, uçuş) */
     _isHalted() {
-      return this._sending || this.cinematic || this.menu.isOpen || this.traveling || GS.guide.isOpen || GS.creator.isOpen || GS.hub.isOpen;
+      return this._sending || this.shopReward || this.hud.celebrationOpen || this.cinematic
+        || this.menu.isOpen || this.traveling || GS.guide.isOpen || GS.creator.isOpen || GS.hub.isOpen;
     }
 
     /** Oyuncu hareket edemez mi? (duraklama ya da Pad açık) */
@@ -393,7 +394,6 @@
       }));
       const dailyLast = this.daily && this.dailyResults.length >= GS.Daily.REGIONS;
 
-      this.audio.sfx('correct');
       this._updateObjective();
       const loc = this.world.location;
       const climate = GS.CLIMATES[loc.climate];
@@ -409,6 +409,8 @@
         const ct = GS.CONTINENTS[loc.continent];
         badges.push(`${ct.icon} ${ct.label}`);
       }
+      const nextLabel = this.preview3D ? 'Ana menüye dön'
+        : dailyLast ? 'Sonuçları gör' : 'Sonraki bölgeye uç';
       this.pad.showResult(result, {
         name: loc.name,
         badges,
@@ -416,23 +418,37 @@
         stars: scored.stars,
         points: scored.points,
         fast: scored.fast,
-        nextLabel: this.preview3D ? 'Ana menüye dön' : dailyLast ? '🏁 Sonuçları gör' : null,
+        nextLabel,
       });
-      if (!this.learning && GS.shop) {
-        const status = this.pad.el.result.querySelector('.shop-quest-reward');
-        const rewards = [GS.shop.rewardLocation(loc.id, { repeatable: !this.daily })];
-        if (dailyLast) rewards.push(GS.shop.rewardDaily(this.daily.key));
-        this.shopReward = Promise.allSettled(rewards).then((results) => {
-          const coins = results.reduce((sum, item) => sum + (item.value?.coins || 0), 0);
-          const failed = results.some((item) => item.status === 'rejected' || item.value?.reason === 'storage');
-          if (!status?.isConnected || (!coins && !failed)) return;
+      const celebrate = (coins) => {
+        const visible = !this.preview3D && (coins > 0 || scored.stars === 3) && this.hud.showCelebration({
+          place: loc.name, stars: scored.stars, points: scored.points, coins, nextLabel,
+        });
+        this.audio.sfx(visible ? 'celebration' : 'correct');
+      };
+      if (this.learning || !GS.shop) {
+        celebrate(0);
+        return;
+      }
+      const status = this.pad.el.result.querySelector('.shop-quest-reward');
+      const next = this.pad.el.result.querySelector('#pad-next');
+      next.disabled = true;
+      const rewards = [GS.shop.rewardLocation(loc.id, { repeatable: !this.daily })];
+      if (dailyLast) rewards.push(GS.shop.rewardDaily(this.daily.key));
+      this.shopReward = Promise.allSettled(rewards).then((results) => {
+        if (!this.sys.isActive() || !status.isConnected) return;
+        const coins = results.reduce((sum, item) => sum + (item.value?.coins || 0), 0);
+        const failed = results.some((item) => item.status === 'rejected' || item.value?.reason === 'storage');
+        if (coins || failed) {
           const balance = GS.shop.snapshot().coins.toLocaleString('tr-TR');
           const earned = coins ? `🪙 +${coins} Keşif Jetonu · Bakiye ${balance}` : '';
           const error = failed ? 'Jeton ödülü bu cihaza kaydedilemedi.' : '';
           status.textContent = [earned, error].filter(Boolean).join(' ');
           status.hidden = false;
-        }).finally(() => { this.shopReward = null; });
-      }
+        }
+        next.disabled = false;
+        celebrate(coins);
+      }).finally(() => { this.shopReward = null; });
     }
 
     /**
@@ -830,7 +846,8 @@
     }
 
     _openMenu() {
-      if (this.cinematic || this.survival.isDead || this.pad.isOpen || this.traveling) return;
+      if (this.cinematic || this.survival.isDead || this.pad.isOpen
+        || this.traveling || this.hud.celebrationOpen || this.shopReward) return;
       this.menu.setRoute(this.route);
       this.menu.open();
     }

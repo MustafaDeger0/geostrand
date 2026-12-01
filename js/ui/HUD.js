@@ -74,6 +74,14 @@
         interactLabel: $('act-interact-label'),
         toasts: $('toasts'),
         travel: $('travel'),
+        reward: $('region-reward'),
+        rewardTitle: $('region-reward-title'),
+        rewardPlace: $('region-reward-place'),
+        rewardRating: $('region-reward-rating'),
+        rewardStars: [...$('region-reward-stars').children],
+        rewardCoins: $('region-reward-coins'),
+        rewardPoints: $('region-reward-points'),
+        rewardContinue: $('reward-continue'),
         gameOver: $('gameover'),
         gameOverStats: $('gameover-stats'),
       };
@@ -91,6 +99,11 @@
       this._on(this.el.waterBtn, () => bus.emit(E.UI_USE_ITEM, 'water'));
       this._on(this.el.heatBtn, () => bus.emit(E.UI_USE_ITEM, 'heat'));
       this._on($('btn-restart'), () => bus.emit(E.RESTART));
+      this._on($('reward-details'), () => this.closeCelebration());
+      this._on(this.el.rewardContinue, () => {
+        this.el.reward.close();
+        bus.emit(E.LEVEL_NEXT);
+      });
       this._on(this.el.interactBtn, () => bus.emit(E.UI_INTERACT));
       this._on(this.el.alert, () => {
         if (this._alertItem) bus.emit(E.UI_USE_ITEM, this._alertItem);
@@ -394,6 +407,32 @@
       this._unlockTimer2 = setTimeout(() => el.classList.add('hidden'), 5400);
     }
 
+    get celebrationOpen() {
+      return this.el.reward.open;
+    }
+
+    showCelebration({ place, stars, points, coins, nextLabel }) {
+      const el = this.el;
+      if (el.reward.open || !el.reward.showModal) return false;
+      el.reward.classList.toggle('perfect', stars === 3);
+      el.rewardTitle.textContent = stars === 3 ? 'Başardın!' : 'Bölge tamamlandı!';
+      el.rewardPlace.textContent = place;
+      el.rewardRating.textContent = `${stars} yıldız kazandın`;
+      el.rewardStars.forEach((star, index) => star.classList.toggle('earned', index < stars));
+      el.rewardCoins.hidden = !coins;
+      el.rewardCoins.firstElementChild.textContent = `🪙 +${coins.toLocaleString('tr-TR')}`;
+      el.rewardPoints.textContent = `+${points.toLocaleString('tr-TR')}`;
+      el.rewardContinue.textContent = nextLabel;
+      const padNext = this.doc.querySelector('#pad:not(.hidden) #pad-next');
+      padNext?.focus();
+      el.reward.showModal();
+      return true;
+    }
+
+    closeCelebration() {
+      if (this.celebrationOpen) this.el.reward.close();
+    }
+
     setMuted(muted) {
       this.el.muteIcon.textContent = muted ? '🔇' : '🔊';
       this.el.muteBtn.classList.toggle('off', muted);
@@ -451,6 +490,7 @@
     }
 
     destroy() {
+      this.closeCelebration();
       if (this._stopLayout) this._stopLayout();
       this._listeners.forEach(([el, fn]) => el.removeEventListener('click', fn));
       this._listeners = [];

@@ -342,6 +342,7 @@
         if (e.target === this.el.root) this.close(); // karartılmış arka plana tıklama
       });
       on(this.doc, 'keydown', (e) => {
+        if (this.doc.getElementById('region-reward')?.open) return;
         if (this.isOpen && !GS.guide.isOpen && e.key === 'Tab') {
           const nodes = [...this.el.root.querySelectorAll('button:not(:disabled), input:not(:disabled), summary, [tabindex="0"]')]
             .filter((el) => el.getClientRects().length);

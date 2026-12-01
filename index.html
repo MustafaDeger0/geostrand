@@ -427,6 +427,25 @@
     </div>
   </div>
 
+  <dialog id="region-reward" class="region-reward" aria-labelledby="region-reward-title" aria-describedby="region-reward-place region-reward-rating">
+    <div class="region-reward-stars" id="region-reward-stars" aria-hidden="true">
+      <span>★</span><span>★</span><span>★</span>
+    </div>
+    <h2 id="region-reward-title" tabindex="-1" autofocus>Bölge tamamlandı!</h2>
+    <p id="region-reward-place"></p>
+    <p id="region-reward-rating"></p>
+    <div class="region-reward-summary">
+      <p id="region-reward-coins" class="region-reward-coins" hidden>
+        <strong></strong><span>Keşif Jetonu</span>
+      </p>
+      <p class="region-reward-points"><strong id="region-reward-points"></strong><span>Puan</span></p>
+    </div>
+    <div class="region-reward-actions">
+      <button type="button" class="btn-ghost" id="reward-details">Sonucu incele</button>
+      <button type="button" class="btn-signal" id="reward-continue">Sonraki bölge</button>
+    </div>
+  </dialog>
+
   <!-- ================= BAŞLANGIÇ EKRANI ================= -->
   <div id="intro" class="screen intro">
     <div class="intro-shell">
@@ -483,19 +502,20 @@
             </g>
           </svg>
         </section>
-        <section class="intro-modes" aria-label="Oyun modları">
+        <section class="intro-modes" aria-labelledby="intro-modes-title">
+          <h2 id="intro-modes-title">Oyun modları</h2>
           <button type="button" class="btn-signal intro-start" id="btn-start">
-            <span><b>Göreve başla</b><small>Tek oyunculu · doğru bölge +20 jeton</small></span>
+            <span><b>Göreve başla</b><small>Tek oyunculu keşif · doğru bölge +20 jeton</small></span>
             <span class="intro-arrow" aria-hidden="true">→</span>
           </button>
           <div class="intro-secondary">
             <button type="button" class="btn-ghost" id="btn-race">
               <span aria-hidden="true">🌍</span>
-              <span>Çevrim içi yarış</span>
+              <span><b>Çevrim içi yarış</b><small>Diğer kâşiflerle yarış</small></span>
             </button>
             <button type="button" class="btn-ghost" id="btn-learn">
               <span aria-hidden="true">🧭</span>
-              <span>Öğrenme modu</span>
+              <span><b>Öğrenme modu</b><small>Ceza olmadan pratik yap</small></span>
             </button>
           </div>
           <button type="button" class="btn-daily" id="btn-daily">
@@ -505,6 +525,11 @@
           </button>
           <p class="net-msg hidden" id="intro-net-msg" role="alert"></p>
         </section>
+        <ol class="intro-steps" aria-label="Nasıl oynanır?">
+          <li><span aria-hidden="true">🌿</span><div><b>Çevreni incele</b><small>Bitkiyi, toprağı ve güneş çubuğunu bul.</small></div></li>
+          <li><span aria-hidden="true">🧭</span><div><b>Tahminini gönder</b><small>Pad’de yarım küreyi, iklimi ve enlemi seç.</small></div></li>
+          <li><span aria-hidden="true">🚁</span><div><b>Bölgeden kurtul</b><small>Doğru koordinatla ödülünü al ve yola devam et.</small></div></li>
+        </ol>
       </main>
     </div>
   </div>

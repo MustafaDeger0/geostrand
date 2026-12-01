@@ -162,3 +162,65 @@ test('daily: a lost start acknowledgement retries with the same persisted reques
   assert.equal(run.token, 'retried-token');
   assert.equal(ids[0], ids[1]);
 });
+
+test('story fanfare and full stars wait for the wallet result and play together once', async () => {
+  const sounds = [], cards = [];
+  let credit;
+  const shop = {
+    rewardLocation: () => new Promise((resolve) => { credit = resolve; }),
+    snapshot: () => ({ coins: 50 }),
+  };
+  const loc = LOCATIONS[0], next = { disabled: false }, status = { isConnected: true, hidden: true };
+  const GS = load('js/game/scenes/GameScene.js', {
+    CONFIG, shop,
+    CLIMATES: { [loc.climate]: { icon: '🌿', label: 'İklim', summary: 'İpucu' } },
+    HEMISPHERES: { [loc.hemisphere]: { label: 'Yarım küre' } },
+    achievements: { levelSolved: () => [] }, trophies: { report() {} },
+  }, { Phaser: { Scene: class {} } });
+  const scene = Object.assign(new GS.GameScene(), {
+    cfg: CONFIG, world: { location: loc }, tier: CONFIG.PROGRESSION.tiers[0],
+    locations: { markEscaped() {}, levelNumber: 1 }, route: [],
+    survival: { restore() {}, clearPenalty() {} }, inventory: { add() {} },
+    dayNight: {}, weather: {}, score: { finishLevel: () => ({ stars: 3, points: 150 }) },
+    hud: { toast() {}, setObjective() {}, showCelebration(card) { cards.push(card); return true; } },
+    audio: { sfx: (sound) => sounds.push(sound) },
+    pad: { showResult() {}, el: { result: { querySelector: (s) => s === '#pad-next' ? next : status } } },
+    sys: { isActive: () => true },
+  });
+  scene._rewardCorrect({});
+  assert.equal(next.disabled, true);
+  assert.equal(cards.length, 0);
+  assert.equal(sounds.length, 0);
+  credit({ ok: true, coins: 20 });
+  await scene.shopReward;
+  assert.equal(next.disabled, false);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].stars, 3);
+  assert.equal(cards[0].coins, 20);
+  assert.deepEqual(sounds, ['celebration']);
+  assert.match(status.textContent, /Bakiye 50/);
+});
+
+test('celebration fanfare uses the effects bus and lowers music briefly without changing saved volume', () => {
+  const { AudioEngine } = load('js/audio/AudioEngine.js', {});
+  const audio = new AudioEngine();
+  audio.ctx = { currentTime: 5 };
+  audio.buses = { sfx: {} };
+  const ramps = [], notes = [];
+  audio.musicDucking = { gain: {
+    cancelScheduledValues() {},
+    setTargetAtTime(value, time) { ramps.push({ value, time }); },
+  } };
+  audio.tone = (...args) => notes.push(args);
+  const musicLevel = audio.settings.music;
+  audio.sfx('celebration');
+  assert.equal(notes.length, 9);
+  assert.ok(notes.every(([bus]) => bus === audio.buses.sfx));
+  assert.equal(ramps[0].value, 0.28);
+  assert.equal(ramps[1].value, 1);
+  assert.ok(ramps[1].time > ramps[0].time);
+  assert.equal(audio.settings.music, musicLevel);
+  audio.settings.muted = true;
+  audio.sfx('celebration');
+  assert.equal(notes.length, 9);
+});
