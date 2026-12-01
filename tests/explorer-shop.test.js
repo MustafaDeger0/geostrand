@@ -30,11 +30,11 @@ test('debit and ownership are saved together and one item cannot charge twice', 
 test('region and daily rewards are awarded once and persist between sessions', async () => {
   const storage = device();
   const a = new ExplorerShop(storage, null, ['canyon']);
-  assert.equal((await a.rewardLocation('unknown')).ok, false);
-  assert.equal((await a.rewardLocation('canyon')).coins, 20);
+  assert.equal((await a.rewardLocation('unknown', { stars: 3 })).ok, false);
+  assert.equal((await a.rewardLocation('canyon', { stars: 3 })).coins, 20);
   assert.equal((await a.rewardDaily('2026-11-30')).coins, 35);
   const b = new ExplorerShop(storage, null, ['canyon']);
-  assert.equal((await b.rewardLocation('canyon')).ok, false);
+  assert.equal((await b.rewardLocation('canyon', { stars: 3 })).ok, false);
   assert.equal((await b.rewardDaily('2026-11-30')).ok, false);
   assert.equal((await b.rewardDaily('2026-11-29')).ok, false);
   assert.equal((await b.rewardDaily('november')).ok, false);
@@ -44,15 +44,26 @@ test('region and daily rewards are awarded once and persist between sessions', a
 test('story pays for every correct solve of the same region and protects the daily first-clear bonus', async () => {
   const storage = device();
   const shop = new ExplorerShop(storage, null, ['canyon']);
-  assert.equal((await shop.rewardLocation('canyon')).coins, 20);
-  assert.equal((await shop.rewardLocation('canyon', { repeatable: true })).coins, 20);
-  assert.equal((await shop.rewardLocation('canyon')).ok, false);
+  assert.equal((await shop.rewardLocation('canyon', { stars: 3 })).coins, 20);
+  assert.equal((await shop.rewardLocation('canyon', { stars: 1, repeatable: true })).coins, 5);
+  assert.equal((await shop.rewardLocation('canyon', { stars: 2, repeatable: true })).coins, 10);
+  assert.equal((await shop.rewardLocation('canyon', { stars: 3 })).ok, false);
   const reopened = new ExplorerShop(storage, null, ['canyon']);
-  assert.equal((await reopened.rewardLocation('canyon', { repeatable: true })).balance, 90);
-  assert.equal((await reopened.rewardLocation('unknown', { repeatable: true })).ok, false);
+  assert.equal((await reopened.rewardLocation('canyon', { stars: 3, repeatable: true })).balance, 85);
+  assert.equal((await reopened.rewardLocation('unknown', { stars: 3, repeatable: true })).ok, false);
   assert.equal((await reopened.buy('glacier-coat')).ok, true);
-  assert.equal(reopened.snapshot().coins, 25);
+  assert.equal(reopened.snapshot().coins, 20);
   assert.deepEqual(reopened.snapshot().locations, ['canyon']);
+});
+
+test('an invalid star count leaves the balance and first-clear tracking untouched', async () => {
+  const shop = new ExplorerShop(device(), null, ['canyon']);
+  for (const stars of [undefined, -1, 0, 4, 1.5, '3']) {
+    assert.equal((await shop.rewardLocation('canyon', { stars })).ok, false);
+  }
+  assert.equal(shop.snapshot().coins, 30);
+  assert.deepEqual(shop.snapshot().locations, []);
+  assert.equal((await shop.rewardLocation('canyon', { stars: 1 })).balance, 35);
 });
 
 test('wardrobe replaces only the equipped category and removing a piece restores base appearance', async () => {

@@ -167,7 +167,12 @@ test('story fanfare and full stars wait for the wallet result and play together 
   const sounds = [], cards = [];
   let credit;
   const shop = {
-    rewardLocation: () => new Promise((resolve) => { credit = resolve; }),
+    rewardLocation: (id, { stars, repeatable }) => {
+      assert.equal(id, loc.id);
+      assert.equal(stars, 3);
+      assert.equal(repeatable, true);
+      return new Promise((resolve) => { credit = resolve; });
+    },
     snapshot: () => ({ coins: 50 }),
   };
   const loc = LOCATIONS[0], next = { disabled: false }, status = { isConnected: true, hidden: true };
