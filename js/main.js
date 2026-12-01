@@ -60,8 +60,8 @@
 
   const intro = document.getElementById('intro');
 
-  /** Başlık ekranı: günlük meydan okuma durumu ve rozet sayısı */
-  function refreshIntroBadges() {
+  /** Başlık ekranındaki günlük meydan okuma durumu */
+  function refreshDailyStatus() {
     const st = GS.daily.status();
     const statusEl = document.getElementById('daily-status');
     const streakEl = document.getElementById('daily-streak');
@@ -79,17 +79,13 @@
     }
     streakEl.textContent = `🔥 ${st.streak}`;
     streakEl.classList.toggle('hidden', st.streak < 1);
-    const sum = GS.achievements.summary();
-    document.getElementById('trophy-count').textContent = `${sum.badges}/${sum.badgeTotal}`;
   }
-  refreshIntroBadges();
+  refreshDailyStatus();
 
-  // Başlık ekranında en iyi puanı göster
-  const best = GS.readBestScore();
-  if (best > 0) {
-    document.getElementById('intro-best').innerHTML =
-      `En iyi puanın: <b>${best.toLocaleString('tr-TR')}</b>.<span class="kb-only"> Enter ile başlayabilir, <kbd>M</kbd> ile sesi kapatabilirsin.</span>`;
+  function refreshIntroPortrait() {
+    GS.CharacterRenderer.drawPortrait(document.getElementById('intro-portrait'), GS.creator.equipped);
   }
+  refreshIntroPortrait();
 
   /**
    * Phaser oyununu kur.
@@ -142,7 +138,9 @@
    * yeniden yükleme tam ekrandan çıkarır, bu yüzden önce çıkılır.
    */
   GS.returnToMainMenu = function returnToMainMenu({ quickMatch = false } = {}) {
-    const go = () => {
+    const go = async () => {
+      const reward = activeScene()?.shopReward;
+      if (reward) await reward;
       try {
         // "Yeni rakip ara": sayfa yenilenince hızlı eşleşme kendiliğinden başlar
         if (quickMatch) sessionStorage.setItem(AUTO_QUICK, '1');
@@ -284,8 +282,8 @@
     if (GS.trophies.isOpen) return GS.trophies.close();
     if (GS.daily.isOpen) return GS.returnToMainMenu();
     if (GS.creator.isOpen) return GS.creator.close(false);
-    if (GS.hub.isOpen) return GS.hub.close();
     if (GS.guide.isOpen) return GS.guide.close();
+    if (GS.hub.isOpen) return GS.hub.close();
     if (GS.lobby.isOpen) {
       if (GS.lobby.view === 'choose') GS.lobby.close();
       else document.getElementById(GS.lobby.view === 'quick' ? 'quick-cancel' : 'lobby-leave').click();
@@ -319,17 +317,15 @@
 
   document.getElementById('btn-start').addEventListener('click', start);
   document.getElementById('btn-learn').addEventListener('click', () => startLearning());
-  document.getElementById('btn-region3d').addEventListener('click', () => startLearning(true));
   document.getElementById('btn-daily').addEventListener('click', startDaily);
-  document.getElementById('btn-trophies').addEventListener('click', () => GS.trophies.open(refreshIntroBadges));
-  document.getElementById('btn-full').addEventListener('click', () => GS.toggleFullscreen());
-  document.getElementById('btn-guide').addEventListener('click', () => GS.guide.open('play'));
-  document.getElementById('btn-hero').addEventListener('click', () => GS.hub.open('profile'));
+  document.getElementById('btn-hero').addEventListener('click', () => GS.hub.open('profile', { onClose: refreshIntroPortrait }));
   document.getElementById('btn-market').addEventListener('click', () => {
     const raceLoading = document.getElementById('btn-race').disabled;
-    if (!GS.hub.isOpen && !GS._startingDaily && !raceLoading) GS.hub.open('shop');
+    if (!GS.hub.isOpen && !GS._startingDaily && !raceLoading) GS.hub.open('shop', { onClose: refreshIntroPortrait });
   });
-  document.getElementById('btn-settings').addEventListener('click', () => GS.hub.open('settings'));
+  document.getElementById('btn-settings').addEventListener('click', () => {
+    GS.hub.open('settings', { onPreview: () => startLearning(true) });
+  });
   document.addEventListener('keydown', function onIntroKey(e) {
     if (GS.game) {
       document.removeEventListener('keydown', onIntroKey);
