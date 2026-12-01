@@ -124,6 +124,7 @@
       this._dailyStartedAt = Date.now();
       this._sending = false;
       this._pendingGuess = null;
+      this.shopReward = null;
       this.dailyResults = [];
       this._dailyDone = false;
       this.learning = this.scene.key === 'GameScene' && !!GS.learningMode;
@@ -419,15 +420,18 @@
       });
       if (!this.learning && GS.shop) {
         const status = this.pad.el.result.querySelector('.shop-quest-reward');
-        const rewards = [GS.shop.rewardLocation(loc.id)];
+        const rewards = [GS.shop.rewardLocation(loc.id, { repeatable: !this.daily })];
         if (dailyLast) rewards.push(GS.shop.rewardDaily(this.daily.key));
-        Promise.all(rewards).then((results) => {
-          const coins = results.reduce((sum, item) => sum + (item.coins || 0), 0);
-          if (coins && status?.isConnected) {
-            status.textContent = '🪙 +' + coins + ' Keşif Jetonu';
-            status.hidden = false;
-          }
-        }).catch(() => { /* Progress remains valid if the device cannot save tokens. */ });
+        this.shopReward = Promise.allSettled(rewards).then((results) => {
+          const coins = results.reduce((sum, item) => sum + (item.value?.coins || 0), 0);
+          const failed = results.some((item) => item.status === 'rejected' || item.value?.reason === 'storage');
+          if (!status?.isConnected || (!coins && !failed)) return;
+          const balance = GS.shop.snapshot().coins.toLocaleString('tr-TR');
+          const earned = coins ? `🪙 +${coins} Keşif Jetonu · Bakiye ${balance}` : '';
+          const error = failed ? 'Jeton ödülü bu cihaza kaydedilemedi.' : '';
+          status.textContent = [earned, error].filter(Boolean).join(' ');
+          status.hidden = false;
+        }).finally(() => { this.shopReward = null; });
       }
     }
 
@@ -539,13 +543,15 @@
      * Uçuş perdesi: kurtulunan yer dünya haritasına bayrak olarak dikilir (RouteMap),
      * sonra yeni bölge yüklenir. "Devam" / Enter / dokunuş ile beklemeden geçilebilir.
      */
-    _travelToNext() {
+    async _travelToNext() {
       if (this.traveling) return;
+      this.traveling = true;
+      if (this.shopReward) await this.shopReward;
+      if (!this.sys.isActive()) return;
       if (this.preview3D) {
         GS.returnToMainMenu();
         return;
       }
-      this.traveling = true;
       this.pad.close();
       const final = !!this.daily && this.dailyResults.length >= GS.Daily.REGIONS;
       this.hud.showTravel({ route: this.route, final });

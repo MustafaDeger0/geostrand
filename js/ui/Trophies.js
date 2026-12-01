@@ -64,7 +64,8 @@
       });
       doc.addEventListener('keydown', (e) => {
         if (this.isOpen && e.key === 'Escape') {
-          e.stopPropagation();
+          e.preventDefault();
+          e.stopImmediatePropagation();
           this.close();
         }
       }, true);

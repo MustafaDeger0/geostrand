@@ -26,7 +26,7 @@
             <h3 id="shop-category-title"></h3>
             <span id="shop-count" class="shop-count"></span>
           </div>
-          <p class="shop-earn">İlk kez çözdüğün bölge +20 jeton · Günlük meydan okuma +35 jeton</p>
+          <p class="shop-earn">Normal oyunda her doğru bölge +20 jeton · Günlük meydan okumayı bitir +35 jeton</p>
           <div class="shop-grid" id="shop-grid"></div>
         </div>
         <p class="shop-status" id="shop-status" role="status"></p>`;

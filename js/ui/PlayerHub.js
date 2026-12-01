@@ -20,20 +20,33 @@
           </header>
           <div id="hub-profile" class="hub-section">
             <div class="hub-identity"><canvas id="hub-portrait" width="120" height="160" aria-hidden="true"></canvas><div><h3 id="hub-name"></h3><p>Kâşif profili · bu cihazda saklanır</p></div></div>
-            <div class="hub-stats"><p>En iyi puan <strong id="hub-best"></strong></p><p>Rozetler <strong id="hub-badges"></strong></p><p>Günlük seri <strong id="hub-streak"></strong></p></div>
+            <div class="hub-stats">
+              <p class="hub-coins">🪙 Keşif Jetonu <strong id="hub-coins"></strong></p>
+              <button type="button" id="hub-trophies">
+                Rozetler <span aria-hidden="true">›</span> <strong id="hub-badges"></strong><span id="hub-badge-icons" class="hub-badge-icons" aria-hidden="true"></span>
+              </button>
+              <p>En iyi puan <strong id="hub-best"></strong></p>
+              <p>Günlük seri <strong id="hub-streak"></strong></p>
+            </div>
             <button type="button" class="btn-signal" id="hub-edit">🧭 Kâşifi düzenle</button>
             <div class="hub-shop-links">
               <button type="button" class="btn-ghost" id="hub-market">🛍 Kâşif Pazarı</button>
               <button type="button" class="btn-ghost" id="hub-wardrobe">🎒 Dolabım</button>
             </div>
-            <p class="hub-note">Adını, ten rengini ve saç modelini düzenle. Diğer görünüm seçeneklerini Mağaza ve Dolabım’da bulabilirsin.</p>
           </div>
           <div id="hub-shop" class="hub-section hidden"></div>
           <div id="hub-settings" class="hub-section">
             <p>Ses ayarların bu cihazda hatırlanır.</p>
             <label class="hub-mute"><input type="checkbox" id="hub-mute"> Tüm sesleri kapat</label>
             <div id="hub-volumes"></div>
-            <button type="button" class="btn-ghost" id="hub-full">⛶ Tam ekranı aç / kapat</button>
+            <div class="hub-settings-actions">
+              <button type="button" class="btn-ghost" id="hub-guide">📖 Rehber</button>
+              <button type="button" class="btn-ghost" id="hub-full">⛶ Tam ekranı aç / kapat</button>
+            </div>
+            <details class="hub-settings-extra">
+              <summary>Deneysel</summary>
+              <button type="button" class="btn-ghost" id="hub-preview">3D prototipi dene</button>
+            </details>
           </div>
           <div id="hub-dialogue" class="hub-section">
             <div class="hub-identity"><canvas id="hub-resident" width="96" height="128" aria-hidden="true"></canvas><h3 id="hub-resident-name"></h3></div>
@@ -52,6 +65,13 @@
       });
       $('hub-market').addEventListener('click', () => this._showView('shop'));
       $('hub-wardrobe').addEventListener('click', () => this._showView('shop', 'wardrobe'));
+      $('hub-trophies').addEventListener('click', () => this._openPanel('hub-trophies', (resume) => GS.trophies.open(resume)));
+      $('hub-guide').addEventListener('click', () => this._openPanel('hub-guide', (resume) => GS.guide.open('play', { onClose: resume })));
+      $('hub-preview').addEventListener('click', () => {
+        const start = this.onPreview;
+        this.close();
+        start?.();
+      });
       $('hub-close').addEventListener('click', () => this.close());
       $('hub-goodbye').addEventListener('click', () => this.close());
       $('hub-full').addEventListener('click', () => GS.toggleFullscreen());
@@ -88,7 +108,7 @@
         });
       });
       doc.addEventListener('keydown', (event) => {
-        if (!this.isOpen || GS.creator.isOpen) return;
+        if (!this.isOpen || this.root.classList.contains('hidden') || event.defaultPrevented) return;
         if (event.key === 'Escape') {
           event.preventDefault(); event.stopImmediatePropagation(); this.close();
         } else if (event.key === 'Tab') {
@@ -100,11 +120,14 @@
         }
       }, true);
     }
-    open(view, { onSave, onClose, resident, appearance } = {}) {
+    open(view, { onSave, onClose, onPreview, resident, appearance } = {}) {
       if (this.isOpen) this.close();
       this.returnFocus = this.doc.activeElement;
-      this.onSave = onSave; this.onClose = onClose;
+      this.onSave = onSave;
+      this.onClose = onClose;
+      this.onPreview = onPreview;
       this.isOpen = true;
+      this.doc.getElementById('intro').inert = true;
       this._showView(view);
       if (view === 'settings') {
         const settings = GS.audio.getSettings();
@@ -113,6 +136,9 @@
           input.nextElementSibling.textContent = input.value + '%';
         });
         this.$('hub-mute').checked = settings.muted;
+        const preview = this.$('hub-preview').closest('details');
+        preview.hidden = !onPreview;
+        preview.open = false;
       }
       if (view === 'dialogue') {
         this.$('hub-resident-name').textContent = resident.name;
@@ -135,12 +161,25 @@
       this.root.querySelector('.player-hub-card').scrollTop = 0;
       this.$('hub-close').focus();
     }
+    _openPanel(focusId, open) {
+      this.root.classList.add('hidden');
+      open(() => {
+        if (!this.isOpen) return;
+        this.root.classList.remove('hidden');
+        this.$(focusId).focus();
+      });
+    }
     _profile() {
       const hero = GS.creator.equipped, summary = GS.achievements.summary();
       this.$('hub-name').textContent = hero.name;
       GS.CharacterRenderer.drawPortrait(this.$('hub-portrait'), hero);
       this.$('hub-best').textContent = GS.readBestScore().toLocaleString('tr-TR');
       this.$('hub-badges').textContent = summary.badges + ' / ' + summary.badgeTotal;
+      this.$('hub-coins').textContent = GS.shop.snapshot().coins.toLocaleString('tr-TR');
+      this.$('hub-badge-icons').textContent = GS.achievements.list()
+        .filter((badge) => badge.tier > 0)
+        .sort((a, b) => (b.unlockedAt || '').localeCompare(a.unlockedAt || ''))
+        .slice(0, 3).map((badge) => badge.def.icon).join(' ');
       this.$('hub-streak').textContent = GS.daily.status().streak + ' gün';
     }
     close() {
@@ -148,7 +187,10 @@
       this.isOpen = false;
       this.root.classList.add('hidden');
       const callback = this.onClose;
-      this.onClose = null; this.onSave = null;
+      this.onClose = null;
+      this.onSave = null;
+      this.onPreview = null;
+      this.doc.getElementById('intro').inert = false;
       if (callback) callback();
       if (this.returnFocus && this.returnFocus.isConnected) this.returnFocus.focus();
     }

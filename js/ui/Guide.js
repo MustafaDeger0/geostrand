@@ -71,7 +71,9 @@
       if (!this.isOpen) return;
       this.isOpen = false;
       this.el.root.classList.add('hidden');
-      if (this.onClose) this.onClose();
+      const callback = this.onClose;
+      this.onClose = null;
+      if (callback) callback();
     }
 
     show(tab) {

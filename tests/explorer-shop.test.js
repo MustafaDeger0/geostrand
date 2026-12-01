@@ -41,6 +41,20 @@ test('region and daily rewards are awarded once and persist between sessions', a
   assert.equal(b.snapshot().coins, 85);
 });
 
+test('story pays for every correct solve of the same region and protects the daily first-clear bonus', async () => {
+  const storage = device();
+  const shop = new ExplorerShop(storage, null, ['canyon']);
+  assert.equal((await shop.rewardLocation('canyon')).coins, 20);
+  assert.equal((await shop.rewardLocation('canyon', { repeatable: true })).coins, 20);
+  assert.equal((await shop.rewardLocation('canyon')).ok, false);
+  const reopened = new ExplorerShop(storage, null, ['canyon']);
+  assert.equal((await reopened.rewardLocation('canyon', { repeatable: true })).balance, 90);
+  assert.equal((await reopened.rewardLocation('unknown', { repeatable: true })).ok, false);
+  assert.equal((await reopened.buy('glacier-coat')).ok, true);
+  assert.equal(reopened.snapshot().coins, 25);
+  assert.deepEqual(reopened.snapshot().locations, ['canyon']);
+});
+
 test('wardrobe replaces only the equipped category and removing a piece restores base appearance', async () => {
   const shop = new ExplorerShop(device());
   const base = { hat: 'none', jacket: '#c0392b' };

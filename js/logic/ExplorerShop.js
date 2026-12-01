@@ -155,12 +155,14 @@
       });
     }
 
-    rewardLocation(id) {
+    rewardLocation(id, { repeatable = false } = {}) {
       return this._change((state) => {
-        if (!this.locations.has(id) || state.locations.includes(id)) return { ok: false };
-        state.locations.push(id);
+        if (!this.locations.has(id)) return { ok: false };
+        const first = !state.locations.includes(id);
+        if (!first && !repeatable) return { ok: false };
+        if (first) state.locations.push(id);
         state.coins += LOCATION_REWARD;
-        return { ok: true, coins: LOCATION_REWARD };
+        return { ok: true, coins: LOCATION_REWARD, balance: state.coins };
       });
     }
 
