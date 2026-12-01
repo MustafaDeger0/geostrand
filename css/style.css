@@ -96,6 +96,20 @@ body.touch .kb-only { display: none; }
 body.touch .act kbd, body.touch .slot-btn kbd, body.touch .btn-signal kbd { display: none; }
 body.no-fullscreen #act-full, body.no-fullscreen #btn-full, body.no-fullscreen #menu-full { display: none; }
 #game-container canvas { display: block; }
+.region3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.region3d-mark, .region3d-destination { position: absolute; transform: translate(-50%, -50%); }
+.region3d-mark {
+  display: grid; place-items: center; width: 30px; height: 30px;
+  border: 1px solid #fff0b5; border-radius: 50% 50% 50% 15%;
+  background: #ffda67; color: #263721; box-shadow: 0 4px 10px #25362257;
+  font-size: 15px; font-weight: 700;
+}
+.region3d-mark.inspected { background: #bbdca4; border-color: #e5f5d4; }
+.region3d-mark[hidden], .region3d-destination[hidden] { display: none; }
+.region3d-destination {
+  width: 24px; height: 17px; border: 2px solid #ffda67; border-radius: 50%;
+  box-shadow: 0 1px 4px #263721;
+}
 
 /* ==================================================================== HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
@@ -505,6 +519,12 @@ input:disabled + span { opacity: 0.5; cursor: not-allowed; }
 .intro-modes .bd-text small { color: #bdd0c9; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .intro-modes .bd-icon { font-size: 20px; }
 .intro-modes .bd-streak { padding: 4px 6px; font-size: 13px; }
+.intro-modes .btn-region3d {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 11px;
+  padding: 6px 11px; border-color: #507370; text-align: left; font-size: 15px;
+}
+.btn-region3d .region3d-cube { color: #a8dcc3; font-size: 27px; line-height: 1; }
+.btn-region3d small { display: block; margin-top: 2px; color: #bdd0c9; font-size: 12px; font-weight: 400; }
 .intro-tools { grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid #42605d; margin-top: 14px; padding-top: 13px; }
 .intro-tools button {
   grid-column: span 2;

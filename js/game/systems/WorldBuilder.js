@@ -46,7 +46,7 @@
      * @param {{x:number, y:number}} spawn Oyuncunun doğduğu nokta
      * @param {{crates?:number}} [options] kademe ayarları
      */
-    build(location, clues, spawn, { crates = 0 } = {}) {
+    build(location, clues, spawn, { crates = 0, capturePreview = false } = {}) {
       const scene = this.scene;
       const climate = GS.CLIMATES[location.climate];
       const terrain = this._terrainFor(location, climate);
@@ -57,6 +57,7 @@
       this.solids = [];        // süs nesnelerinin üstüne konmayacağı katı alanlar
       this.water = [];         // ses için su daireleri {x, y, r}
       this.cluePoints = [];
+      this.previewGeometry = capturePreview ? { channel: null, houses: [], fields: [], lakes: [], props: [] } : null;
       this.channel = null;     // nehir ya da kanyon eğrisi (tarlalar yanına dizilir)
       this.obstacles = scene.physics.add.staticGroup();
       this.shines = [];
@@ -176,7 +177,17 @@
       const obstacles = this.obstacles;
       const water = this.water;
       const shines = this.shines;
+      if (this.previewGeometry) {
+        for (const obj of created) {
+          const kind = obj.texture?.key;
+          if (obj.active && (kind?.startsWith('tree_') || kind?.startsWith('decor_') || kind === 'boulder')
+              && !interactables.includes(obj)) {
+            this.previewGeometry.props.push({ kind, x: obj.x, y: obj.y, scale: obj.scaleX });
+          }
+        }
+      }
       return {
+        previewGeometry: this.previewGeometry,
         location,
         terrain,
         interactables,           // ipucu nesneleri
@@ -320,6 +331,9 @@
         this._track(TP().drawPass(this.scene, cp.x, cp.y, angle, channelWidth, climate.key === 'COL' ? 0xd2a46a : 0x9c8f78));
       } else {
         this._track(TP().drawBridge(this.scene, cp.x, cp.y, angle, channelWidth));
+        if (this.previewGeometry) {
+          this.previewGeometry.channel = { points, width: channelWidth, crossing: { x: cp.x, y: cp.y, angle: angle + Math.PI / 2 } };
+        }
       }
 
       // Çarpışma + yerleşim engeli (geçidin çevresi hariç)
@@ -361,6 +375,7 @@
         }
         if (!p) continue;
         TP().drawField(g, p.x, p.y, w, h, kind);
+        this.previewGeometry?.fields.push({ ...p, w, h });
         this.blockers.push({ x: p.x + w / 2, y: p.y + h / 2, r: Math.max(w, h) / 2 });
         this.solids.push({ x: p.x + w / 2, y: p.y + h / 2, r: Math.max(w, h) / 2 });
       }
@@ -422,6 +437,7 @@
 
       const g = this._track(this.scene.add.graphics().setDepth(-6));
       const shines = TP().drawLake(this.scene, g, circles, style);
+      this.previewGeometry?.lakes.push(circles);
       shines.forEach((s) => this._track(s));
       this.shines.push(...shines);
 
@@ -563,6 +579,7 @@
         const cold = ['TUNDRA', 'SERT_KARASAL'].includes(location.climate);
         const wall = cold ? 0xd7dace : 0xe9c89a;
         const roof = cold ? 0x5f7180 : 0xa7563f;
+        this.previewGeometry?.houses.push({ x: p.x, y: p.y + 6, wall, roof });
         const g = this._track(this.scene.add.graphics().setDepth(p.y + 25));
         g.fillStyle(0x08181b, 0.25).fillEllipse(p.x + 5, p.y + 36, 110, 30);
         g.fillStyle(wall).fillRoundedRect(p.x - 42, p.y - 24, 84, 60, 4);

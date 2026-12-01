@@ -40,15 +40,16 @@
      * @param {object[]} targets interactables
      * @param {boolean} visible Pad/menü açıkken gizle
      */
-    update(cam, targets, visible) {
+    update(cam, targets, visible, preview) {
       const w = cam.width;
       const h = cam.height;
       const view = cam.worldView;
 
       targets.forEach((obj) => {
         let el = this.items.get(obj);
-        const sx = (obj.x - view.x) * cam.zoom;
-        const sy = (obj.y - view.y) * cam.zoom;
+        const point = preview?.projectTarget(obj);
+        const sx = point?.x ?? (obj.x - view.x) * cam.zoom;
+        const sy = point?.y ?? (obj.y - view.y) * cam.zoom;
         const onScreen = sx > 0 && sx < w && sy > 0 && sy < h;
 
         if (!visible || obj.inspected || onScreen || !obj.active) {

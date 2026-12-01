@@ -482,6 +482,10 @@
             <span class="bd-text"><b>Günlük meydan okuma</b><small id="daily-status">Bugün herkese aynı 5 bölge</small></span>
             <span class="bd-streak hidden" id="daily-streak" title="Üst üste katıldığın gün">🔥 0</span>
           </button>
+          <button type="button" class="btn-ghost btn-region3d" id="btn-region3d">
+            <span class="region3d-cube" aria-hidden="true">◇</span>
+            <span>3D prototipi dene<small>Tek bölge · keşif antrenmanı</small></span>
+          </button>
         </div>
         <div class="intro-tools" role="group" aria-label="Kâşif ve ayarlar">
           <button type="button" class="btn-ghost" id="btn-trophies"><span class="intro-tool-icon" aria-hidden="true">🏅</span> Rozetler <span class="bt-count" id="trophy-count"></span></button>
@@ -552,6 +556,8 @@
   <!-- 2b) Karakter çizici (Canvas; oyun ve oluşturucu ortak kullanır) -->
   <script src="js/logic/ExplorerShop.js"></script>
   <script src="js/render/CharacterRenderer.js"></script>
+  <script src="js/render/Region3DGeometry.js"></script>
+  <script src="js/render/Region3DView.js"></script>
 
   <!-- 3) Oyun katmanı (Phaser) -->
   <script src="js/game/entities/Player.js"></script>
