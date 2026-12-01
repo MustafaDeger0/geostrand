@@ -2,47 +2,63 @@
 (function (GS) {
   'use strict';
 
+  const CATEGORY_ICONS = { all: '▦', hat: '🧢', jacket: '🧥', pack: '🎒', hair: '🎨', pad: '📒' };
+
   class ShopPanel {
-    constructor(root, { onEquip, onProfile }) {
+    constructor(root, { balance, onEquip, onProfile }) {
       this.root = root;
       this.doc = root.ownerDocument;
       this.onEquip = onEquip;
       this.view = 'market';
+      this.category = 'all';
+      this.balance = balance;
       this.root.innerHTML = `
-        <div class="shop-toolbar">
-          <div class="shop-views" role="group" aria-label="Mağaza görünümü">
-            <button type="button" class="btn-ghost" data-shop-view="market">Mağaza</button>
-            <button type="button" class="btn-ghost" data-shop-view="wardrobe">Dolabım</button>
-            <button type="button" class="btn-ghost" id="shop-profile">Profilim</button>
+        <div class="shop-nav">
+          <nav class="shop-views" aria-label="Kâşif Pazarı bölümleri">
+            <button type="button" data-shop-view="market">Mağaza</button>
+            <button type="button" data-shop-view="wardrobe">Dolabım</button>
+            <button type="button" id="shop-profile">Profilim</button>
+          </nav>
+          <div class="shop-categories" role="group" aria-label="Ürün kategorileri"></div>
+        </div>
+        <div class="shop-scroll">
+          <div class="shop-list-heading">
+            <h3 id="shop-category-title"></h3>
+            <span id="shop-count" class="shop-count"></span>
           </div>
-          <div class="shop-balance"><span aria-hidden="true">🪙</span> <b id="shop-coins"></b> Keşif Jetonu</div>
+          <p class="shop-earn">İlk kez çözdüğün bölge +20 jeton · Günlük meydan okuma +35 jeton</p>
+          <div class="shop-grid" id="shop-grid"></div>
         </div>
-        <div class="shop-filter">
-          <label for="shop-category">Kategori</label>
-          <select id="shop-category"><option value="all">Tüm parçalar</option></select>
-        </div>
-        <p class="shop-earn">Bir bölgeyi ilk kez çöz: +20 jeton · Günlük görevi tamamla: +35 jeton</p>
-        <p class="shop-status" id="shop-status" role="status"></p>
-        <div class="shop-grid" id="shop-grid"></div>`;
-      this.category = root.querySelector('#shop-category');
-      for (const [id, title] of Object.entries(GS.SHOP_CATEGORIES)) {
-        const option = this.doc.createElement('option');
-        option.value = id;
-        option.textContent = title;
-        this.category.appendChild(option);
-      }
+        <p class="shop-status" id="shop-status" role="status"></p>`;
+      const categoryList = root.querySelector('.shop-categories');
+      this.categories = Object.entries({ all: 'Tümü', ...GS.SHOP_CATEGORIES }).map(([id, title]) => {
+        const button = this.doc.createElement('button');
+        button.type = 'button';
+        button.dataset.category = id;
+        button.innerHTML = '<span class="shop-category-icon" aria-hidden="true"></span><span></span>';
+        button.firstElementChild.textContent = CATEGORY_ICONS[id];
+        button.lastElementChild.textContent = title;
+        button.addEventListener('click', () => {
+          if (this.category === id) return;
+          this.category = id;
+          this._showList();
+        });
+        categoryList.appendChild(button);
+        return button;
+      });
+      this.scroll = root.querySelector('.shop-scroll');
       this.grid = root.querySelector('#shop-grid');
+      this.earn = root.querySelector('.shop-earn');
+      this.categoryTitle = root.querySelector('#shop-category-title');
+      this.count = root.querySelector('#shop-count');
       this.status = root.querySelector('#shop-status');
       this.views = [...root.querySelectorAll('[data-shop-view]')];
-      this.views.forEach((button) => button.addEventListener('click', () => this.open(button.dataset.shopView)));
+      this.views.forEach((button) => button.addEventListener('click', () => this._switchView(button.dataset.shopView)));
       root.querySelector('#shop-profile').addEventListener('click', onProfile);
-      this.category.addEventListener('change', () => {
-        this.status.textContent = '';
-        this.render();
-      });
       this.grid.addEventListener('click', (event) => {
         const button = event.target.closest('button[data-item]');
         if (button && !button.disabled) void this._act(button);
+        if (event.target.closest('[data-shop-browse]')) this._switchView('market', true);
       });
       this.doc.defaultView.addEventListener('storage', (event) => {
         if (event.key === GS.ExplorerShop.storageKey || event.key === null) {
@@ -53,23 +69,46 @@
 
     open(view = 'market') {
       this.view = view;
-      this.category.value = 'all';
+      this.category = 'all';
+      this._showList();
+    }
+
+    _switchView(view, focus = false) {
+      if (this.view === view) return;
+      this.view = view;
+      this._showList();
+      if (focus) this.views.find((button) => button.dataset.shopView === view)?.focus();
+    }
+
+    _showList() {
       this.status.textContent = '';
+      this.scroll.scrollTop = 0;
       this.render();
     }
 
     render() {
       const state = GS.shop.snapshot();
-      this.root.querySelector('#shop-coins').textContent = state.coins.toLocaleString('tr-TR');
+      this.balance.textContent = state.coins.toLocaleString('tr-TR');
       this.views.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.shopView === this.view)));
+      this.categories.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.category === this.category)));
+      const wardrobe = this.view === 'wardrobe';
       const list = GS.SHOP_CATALOG.filter((item) =>
-        (this.category.value === 'all' || this.category.value === item.category)
-        && (this.view !== 'wardrobe' || state.owned.includes(item.id)));
+        (this.category === 'all' || this.category === item.category)
+        && (!wardrobe || state.owned.includes(item.id)));
+      this.categoryTitle.textContent = this.category === 'all'
+        ? (wardrobe ? 'Dolabımdaki parçalar' : 'Tüm parçalar')
+        : GS.SHOP_CATEGORIES[this.category];
+      this.count.textContent = list.length + ' parça';
+      this.earn.hidden = wardrobe;
       this.grid.replaceChildren();
       if (!list.length) {
-        const empty = this.doc.createElement('p');
+        const empty = this.doc.createElement('div');
         empty.className = 'shop-empty';
-        empty.textContent = 'Bu kategoride henüz parçan yok. Mağazadan bir parça alıp burada takabilirsin.';
+        empty.innerHTML = `
+          <span aria-hidden="true">🎒</span>
+          <h4>Burada henüz parça yok</h4>
+          <p>Mağazadan aldığın parçalar burada görünür.</p>
+          <button type="button" class="shop-action" data-shop-browse>Mağazaya git</button>`;
         this.grid.appendChild(empty);
       }
       const hero = GS.shop.appearance(GS.creator.current, state);
@@ -81,8 +120,11 @@
         card.innerHTML = `
           <div class="shop-preview" aria-hidden="true"></div>
           <div class="shop-item-body">
-            <h3></h3><p></p>
-            <button type="button" class="btn-ghost"></button>
+            <h4></h4><p></p>
+            <div class="shop-item-footer">
+              <span class="shop-price"></span>
+              <button type="button" class="shop-action"></button>
+            </div>
           </div>`;
         card.style.setProperty('--item-color', item.color);
         const preview = card.querySelector('.shop-preview');
@@ -104,25 +146,25 @@
           GS.CharacterRenderer.drawFrame(context, previewHero, item.category === 'pack' ? 'up' : 'down', 0);
           preview.appendChild(canvas);
         }
-        card.querySelector('h3').textContent = item.name;
+        card.querySelector('h4').textContent = item.name;
         card.querySelector('p').textContent = item.description;
         const button = card.querySelector('button');
         button.dataset.item = item.id;
         button.dataset.action = owned ? 'equip' : 'buy';
-        button.textContent = equipped ? 'Çıkar' : owned ? 'Tak' : item.price === 0 ? 'Ücretsiz al' : '🪙 ' + item.price + ' · Al';
-        button.setAttribute('aria-label', item.name + ' · ' + button.textContent);
-        button.disabled = this.busy || (!owned && state.coins < item.price);
-        card.classList.toggle('shop-equipped', equipped);
+        const price = card.querySelector('.shop-price');
+        const missing = item.price - state.coins;
         if (equipped) {
-          const label = this.doc.createElement('span');
-          label.className = 'shop-wearing';
-          label.textContent = 'Takılı';
-          preview.appendChild(label);
-          preview.removeAttribute('aria-hidden');
-          const canvas = preview.querySelector('canvas');
-          if (canvas) canvas.setAttribute('aria-hidden', 'true');
-          else preview.firstElementChild.setAttribute('aria-hidden', 'true');
+          price.textContent = '✓ Takılı';
+        } else if (owned) {
+          price.textContent = 'Dolabında';
+        } else {
+          price.textContent = item.price === 0 ? 'Ücretsiz' : '🪙 ' + item.price;
         }
+        button.textContent = equipped ? 'Çıkar' : owned ? 'Tak' : missing > 0 ? missing + ' jeton eksik' : 'Al';
+        if (!owned && item.price) price.setAttribute('aria-label', item.price + ' Keşif Jetonu');
+        button.setAttribute('aria-label', item.name + ' · ' + button.textContent);
+        button.disabled = this.busy || (!owned && missing > 0);
+        card.classList.toggle('shop-equipped', equipped);
         this.grid.appendChild(card);
       }
     }
@@ -133,6 +175,7 @@
       if (!item) return;
       const owned = button.dataset.action === 'equip';
       const view = this.view;
+      const category = this.category;
       this.busy = true;
       button.disabled = true;
       try {
@@ -153,9 +196,11 @@
         this.status.textContent = 'İşlem tamamlanamadı. Tekrar dene.';
       } finally {
         this.busy = false;
-        if (view === this.view && !this.root.classList.contains('hidden')) {
+        if (!this.root.classList.contains('hidden')) {
           this.render();
-          this.grid.querySelector(`[data-item="${item.id}"]`)?.focus();
+          if (view === this.view && category === this.category) {
+            this.grid.querySelector(`[data-item="${item.id}"]`)?.focus({ preventScroll: true });
+          }
         }
       }
     }
