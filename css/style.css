@@ -513,11 +513,13 @@ input:disabled + span { opacity: 0.5; cursor: not-allowed; }
 .screen { position: fixed; inset: 0; z-index: 50; }
 .intro {
   overflow: auto;
+  scrollbar-width: none;
   overscroll-behavior: contain;
   padding: max(8px, var(--sat)) max(16px, var(--sar))
            max(18px, var(--sab)) max(16px, var(--sal));
   background: var(--contours), radial-gradient(ellipse at 17% 43%, #193c40, #0c2227 57%, #071518 100%);
 }
+.intro::-webkit-scrollbar { display: none; }
 .intro-shell {
   width: min(1160px, 100%);
   min-height: 100%;
@@ -547,12 +549,12 @@ input:disabled + span { opacity: 0.5; cursor: not-allowed; }
 }
 .intro-layout {
   flex: 1;
-  padding-block: clamp(22px, 5vh, 55px);
+  padding-block: clamp(18px, 3vh, 42px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   align-content: center;
-  gap: clamp(18px, 4vh, 38px) clamp(26px, 5vw, 65px);
+  gap: clamp(16px, 3vh, 32px) clamp(26px, 5vw, 65px);
 }
 .intro-brand, .intro-modes { min-width: 0; }
 .intro .wordmark {
