@@ -40,16 +40,19 @@
      * @param {object[]} targets interactables
      * @param {boolean} visible Pad/menü açıkken gizle
      */
-    update(cam, targets, visible) {
+    update(cam, targets, visible, bounds) {
       const w = cam.width;
       const h = cam.height;
+      const cx = w / 2, cy = h / 2;
+      const top = Math.min(cy - 26, Math.max(TOP_RESERVED, (bounds?.top || 0) + 26));
+      const bottom = Math.max(cy + 26, Math.min(h - BOTTOM_RESERVED, (bounds?.bottom ?? h) - 26));
       const view = cam.worldView;
 
       targets.forEach((obj) => {
         let el = this.items.get(obj);
         const sx = (obj.x - view.x) * cam.zoom;
         const sy = (obj.y - view.y) * cam.zoom;
-        const onScreen = sx > 0 && sx < w && sy > 0 && sy < h;
+        const onScreen = sx > 0 && sx < w && sy >= top && sy <= bottom;
 
         if (!visible || obj.inspected || onScreen || !obj.active) {
           if (el) el.style.display = 'none';
@@ -64,12 +67,10 @@
         }
 
         // Merkezden nesneye doğru → ekran kenarına kenetle
-        const cx = w / 2;
-        const cy = h / 2;
         const dx = sx - cx;
         const dy = sy - cy;
         const halfW = cx - MARGIN;
-        const halfH = dy < 0 ? cy - TOP_RESERVED : h - cy - BOTTOM_RESERVED;
+        const halfH = dy < 0 ? cy - top : bottom - cy;
         const scale = Math.min(halfW / Math.abs(dx || 1e-6), halfH / Math.abs(dy || 1e-6));
         el.style.display = '';
         el.style.left = `${cx + dx * scale}px`;

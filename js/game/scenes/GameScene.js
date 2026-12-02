@@ -357,9 +357,10 @@
       this.lighting.update(this.dayNight.darkness, this.player);
       this.weatherFX.update(dt);
       this.hud.render(this._hudView());
-      this.indicators.update(this.cameras.main, this.world.interactables, !blocked && this.showArrows);
+      const bounds = this.hud.indicatorBounds;
+      this.indicators.update(this.cameras.main, this.world.interactables, !blocked && this.showArrows, bounds);
       if (this.world.quest) this.indicators.update(this.cameras.main, [this.world.quest.station],
-        !blocked && this.questState === 'active');
+        !blocked && this.questState === 'active', bounds);
 
       // 5) Ses: ortam karışımı + ayak sesleri (müzik kendi zamanlayıcısıyla çalar)
       this.audio.update(dt, {

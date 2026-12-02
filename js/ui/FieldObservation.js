@@ -10,7 +10,8 @@
   const format = (metres) => metres.toFixed(2).replace('.', ',') + ' m';
 
   function matchesShadow(reading, length) {
-    return Number.isFinite(reading) && Math.abs(reading - length) <= 0.06;
+    const tolerance = Math.min(0.06, Math.max(0.02, length * 0.24));
+    return Number.isFinite(reading) && Math.abs(reading - length) <= tolerance;
   }
 
   class FieldObservation {
@@ -61,7 +62,7 @@
           <span class="field-axis" aria-hidden="true"></span><span class="field-shadow" aria-hidden="true"></span>
           <input type="range" min="0" max="${ticks * 100}" value="0" step="1" aria-label="Gölge cetveli">
         </div>
-        <p class="field-hint">Çubuk 1 m · Cetvel 0–${ticks} m</p>
+        <p class="field-hint">Ekinoks öğleni · Çubuk 1 m · Cetvel 0–${ticks} m</p>
         <output class="field-measure" aria-live="polite"></output>`;
       const ruler = this.body.querySelector('.field-ruler');
       const input = ruler.querySelector('input');

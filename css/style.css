@@ -309,6 +309,7 @@ body:not(.fx-on) #vignette { display: none; }
 .expedition-dialog p { margin: 10px 0; line-height: 1.4; }
 .expedition-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .expedition-actions button { min-height: 44px; box-shadow: none; }
+.expedition-actions .btn-signal { width: auto; }
 .expedition-actions .btn-signal:disabled { opacity: .55; cursor: default; }
 .field-compass { display: flex; justify-content: space-between; margin: 14px 12px 0; color: #b7e0d3; font-size: 13px; font-weight: 700; }
 .field-ruler { --shadow: 0%; position: relative; padding: 0 12px; height: 61px; }

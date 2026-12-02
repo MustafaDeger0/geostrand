@@ -70,5 +70,6 @@ test('field ruler accepts a reading near the shadow tip and rejects invalid read
   assert.equal(matchesShadow(0.63, 0.58), true);
   assert.equal(matchesShadow(0.49, 0.58), false);
   assert.equal(matchesShadow(Infinity, 0.58), false);
-  assert.equal(matchesShadow(0, 0.052), true);
+  assert.equal(matchesShadow(0, 0.052), false);
+  assert.equal(matchesShadow(0.05, 0.052), true);
 });
