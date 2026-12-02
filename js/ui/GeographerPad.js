@@ -69,7 +69,7 @@
     // ================================================================== //
 
     /** @param {object|null} clue Az önce incelenen ipucu (P ile açılırsa null) */
-    open(clue) {
+    open(clue, { quiet = false } = {}) {
       this._highlight(clue ? clue.id : null);
       this.el.root.dataset.cover = GS.shop?.snapshot().equipped.pad || '';
       if (clue && clue.id === 'sunstick') this.doc.getElementById('shadow-guide').open = true;
@@ -78,7 +78,7 @@
       this.isOpen = true;
       this.el.root.classList.remove('hidden');
       this.el.close.focus();
-      this.bus.emit(GS.EVENTS.PAD_OPENED);
+      this.bus.emit(GS.EVENTS.PAD_OPENED, { quiet });
     }
 
     close() {
@@ -140,6 +140,11 @@
     // ================================================================== //
 
     /** Eksik soru(lar): ilgili sorular turuncu çerçeveyle işaretlenir */
+    showMessage(text) {
+      this.el.result.className = 'pad-result warn';
+      this.el.result.textContent = text;
+    }
+
     showErrors(errors) {
       this._clearMarks();
       const data = new FormData(this.el.form);

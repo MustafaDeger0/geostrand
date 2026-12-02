@@ -56,6 +56,9 @@
         escaped: $('hud-escaped'),
         location: $('hud-location'),
         objective: $('objective'),
+        quest: $('hud-quest'),
+        questLabel: $('hud-quest-label'),
+        questTime: $('hud-quest-time'),
         objTitle: $('obj-title'),
         objHint: $('obj-hint'),
         objItems: $('obj-items'),
@@ -378,6 +381,12 @@
     }
 
     /** Bölge etiketini özel metinle değiştir (ör. "📅 Günlük 2/5") */
+    setQuest(title, seconds) {
+      this.el.quest.hidden = !title;
+      this._text('questLabel', title || '');
+      this._text('questTime', seconds > 0 ? seconds + ' sn' : '');
+    }
+
     setRegionLabel(text) {
       this.el.location.textContent = text;
     }

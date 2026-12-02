@@ -73,6 +73,7 @@
       <div class="obj-title" id="obj-title">Bölgeyi keşfet</div>
       <ul class="obj-items" id="obj-items"></ul>
       <div class="obj-hint" id="obj-hint">Sarı <b>?</b> işaretlerine yürü, <kbd>E</kbd> ile incele</div>
+      <div class="quest-line" id="hud-quest" hidden><span aria-hidden="true">📡</span> <span id="hud-quest-label"></span> <b id="hud-quest-time"></b></div>
     </section>
 
     <div class="hud-status">
@@ -427,6 +428,28 @@
     </div>
   </div>
 
+  <dialog id="field-observation" class="expedition-dialog" aria-labelledby="field-title">
+    <h2 id="field-title" tabindex="-1" autofocus></h2>
+    <div id="field-body" class="field-body"></div>
+    <div class="expedition-actions">
+      <button type="button" class="btn-ghost" id="field-cancel">Vazgeç</button>
+      <button type="button" class="btn-signal" id="field-save">Pad’e kaydet</button>
+    </div>
+  </dialog>
+
+  <dialog id="weekly-panel" class="expedition-dialog" aria-labelledby="weekly-title">
+    <p class="weekly-date" id="weekly-date">Haftalık keşif</p>
+    <h2 id="weekly-title" tabindex="-1" autofocus></h2>
+    <p id="weekly-intro"></p>
+    <ol class="weekly-stages" id="weekly-stages"></ol>
+    <div class="expedition-actions">
+      <button type="button" class="btn-ghost" id="weekly-close">Kapat</button>
+      <button type="button" class="btn-signal" id="weekly-action">Haftalık rotaya başla</button>
+    </div>
+  </dialog>
+
+  <p id="rescue-status" class="rescue-status hidden" role="status">Kurtarma helikopteri geliyor…</p>
+
   <dialog id="region-reward" class="region-reward" aria-labelledby="region-reward-title" aria-describedby="region-reward-place region-reward-rating">
     <div class="region-reward-stars" id="region-reward-stars" aria-hidden="true">
       <span>★</span><span>★</span><span>★</span>
@@ -523,6 +546,9 @@
             <span class="bd-text"><b>Günlük meydan okuma</b><small id="daily-status">Herkese aynı 5 bölge</small></span>
             <span class="bd-streak hidden" id="daily-streak" title="Üst üste katıldığın gün">🔥 0</span>
           </button>
+          <button type="button" class="btn-ghost intro-weekly" id="btn-weekly">
+            <span aria-hidden="true">🗺️</span><span><b>Haftalık keşif rotası</b><small id="weekly-status">Üç bölge · +40 jeton</small></span>
+          </button>
           <p class="net-msg hidden" id="intro-net-msg" role="alert"></p>
         </section>
         <ol class="intro-steps" aria-label="Nasıl oynanır?">
@@ -575,18 +601,18 @@
   <script src="js/logic/LocationManager.js"></script>
   <script src="js/logic/Progression.js"></script>
   <script src="js/logic/Daily.js"></script>
+  <script src="js/logic/WeeklyExpedition.js"></script>
   <script src="js/logic/Achievements.js"></script>
 
   <!-- 2b) Karakter çizici (Canvas; oyun ve oluşturucu ortak kullanır) -->
   <script src="js/logic/ExplorerShop.js"></script>
   <script src="js/render/CharacterRenderer.js"></script>
-  <script src="js/render/Region3DGeometry.js"></script>
-  <script src="js/render/Region3DView.js"></script>
 
   <!-- 3) Oyun katmanı (Phaser) -->
   <script src="js/game/entities/Player.js"></script>
   <script src="js/game/entities/Interactable.js"></script>
   <script src="js/game/systems/InteractionSystem.js"></script>
+  <script src="js/game/systems/RescueFlight.js"></script>
   <script src="js/game/systems/TouchControls.js"></script>
   <script src="js/game/systems/Ghosts.js"></script>
   <script src="js/game/systems/TerrainPainter.js"></script>
@@ -605,6 +631,8 @@
   <!-- 5) Arayüz (HTML/DOM) -->
   <script src="js/ui/HUD.js"></script>
   <script src="js/ui/GeographerPad.js"></script>
+  <script src="js/ui/FieldObservation.js"></script>
+  <script src="js/ui/WeeklyPanel.js"></script>
   <script src="js/ui/PauseMenu.js"></script>
   <script src="js/ui/OffscreenIndicators.js"></script>
   <script src="js/ui/CharacterCreator.js"></script>

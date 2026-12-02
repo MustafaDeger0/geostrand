@@ -46,7 +46,7 @@
      * @param {{x:number, y:number}} spawn Oyuncunun doğduğu nokta
      * @param {{crates?:number}} [options] kademe ayarları
      */
-    build(location, clues, spawn, { crates = 0, capturePreview = false } = {}) {
+    build(location, clues, spawn, { crates = 0, fieldQuest = false } = {}) {
       const scene = this.scene;
       const climate = GS.CLIMATES[location.climate];
       const terrain = this._terrainFor(location, climate);
@@ -57,7 +57,6 @@
       this.solids = [];        // süs nesnelerinin üstüne konmayacağı katı alanlar
       this.water = [];         // ses için su daireleri {x, y, r}
       this.cluePoints = [];
-      this.previewGeometry = capturePreview ? { channel: null, houses: [], fields: [], lakes: [], props: [] } : null;
       this.channel = null;     // nehir ya da kanyon eğrisi (tarlalar yanına dizilir)
       this.obstacles = scene.physics.add.staticGroup();
       this.shines = [];
@@ -134,6 +133,8 @@
       }
       this._buildDecor(climate);
       this._buildWalkMap(); // navigation includes houses, clues and decorative tree trunks
+      const quest = fieldQuest && residents.length
+        ? this._buildStation(location, residents[0], [...interactables, ...crateObjs, ...residents]) : null;
       const fog = this._track(scene.add.graphics().setDepth(3800));
       const edgeColor = Phaser.Display.Color.IntegerToColor(climate.groundColor).darken(40).color;
       TP().drawEdgeFog(fog, this.cfg.width, this.cfg.height, edgeColor);
@@ -177,21 +178,12 @@
       const obstacles = this.obstacles;
       const water = this.water;
       const shines = this.shines;
-      if (this.previewGeometry) {
-        for (const obj of created) {
-          const kind = obj.texture?.key;
-          if (obj.active && (kind?.startsWith('tree_') || kind?.startsWith('decor_') || kind === 'boulder')
-              && !interactables.includes(obj)) {
-            this.previewGeometry.props.push({ kind, x: obj.x, y: obj.y, scale: obj.scaleX });
-          }
-        }
-      }
       return {
-        previewGeometry: this.previewGeometry,
         location,
         terrain,
         interactables,           // ipucu nesneleri
         residents,
+        quest,
         navigation: this.walk,
         crates: crateObjs,       // yardım sandıkları
         obstacles,
@@ -327,13 +319,12 @@
       const cp = points[ci];
       const tangent = curve.getTangent(ci / (points.length - 1));
       const angle = Math.atan2(tangent.y, tangent.x);
+      this.channel.crossing = cp;
+      this.channel.kind = canyon ? 'canyon' : 'river';
       if (canyon) {
         this._track(TP().drawPass(this.scene, cp.x, cp.y, angle, channelWidth, climate.key === 'COL' ? 0xd2a46a : 0x9c8f78));
       } else {
         this._track(TP().drawBridge(this.scene, cp.x, cp.y, angle, channelWidth));
-        if (this.previewGeometry) {
-          this.previewGeometry.channel = { points, width: channelWidth, crossing: { x: cp.x, y: cp.y, angle: angle + Math.PI / 2 } };
-        }
       }
 
       // Çarpışma + yerleşim engeli (geçidin çevresi hariç)
@@ -375,7 +366,6 @@
         }
         if (!p) continue;
         TP().drawField(g, p.x, p.y, w, h, kind);
-        this.previewGeometry?.fields.push({ ...p, w, h });
         this.blockers.push({ x: p.x + w / 2, y: p.y + h / 2, r: Math.max(w, h) / 2 });
         this.solids.push({ x: p.x + w / 2, y: p.y + h / 2, r: Math.max(w, h) / 2 });
       }
@@ -437,7 +427,6 @@
 
       const g = this._track(this.scene.add.graphics().setDepth(-6));
       const shines = TP().drawLake(this.scene, g, circles, style);
-      this.previewGeometry?.lakes.push(circles);
       shines.forEach((s) => this._track(s));
       this.shines.push(...shines);
 
@@ -579,7 +568,6 @@
         const cold = ['TUNDRA', 'SERT_KARASAL'].includes(location.climate);
         const wall = cold ? 0xd7dace : 0xe9c89a;
         const roof = cold ? 0x5f7180 : 0xa7563f;
-        this.previewGeometry?.houses.push({ x: p.x, y: p.y + 6, wall, roof });
         const g = this._track(this.scene.add.graphics().setDepth(p.y + 25));
         g.fillStyle(0x08181b, 0.25).fillEllipse(p.x + 5, p.y + 36, 110, 30);
         g.fillStyle(wall).fillRoundedRect(p.x - 42, p.y - 24, 84, 60, 4);
@@ -605,6 +593,47 @@
         residents.push(npc);
       }
       return residents;
+    }
+
+    _buildStation(location, host, targets) {
+      const channel = this.channel;
+      let point, crossing, best = Infinity;
+      const { C, cols, rows, seen } = this.walk;
+      const sideAt = (x, y) => {
+        const points = channel.points;
+        let low = 0, high = points.length - 1;
+        while (high - low > 1) {
+          const mid = (high + low) >> 1;
+          if (points[mid].x > x) high = mid;
+          else low = mid;
+        }
+        return y - points[low].y;
+      };
+      const opposite = channel ? -Math.sign(sideAt(host.x, host.y)) : 0;
+      const anchor = channel?.crossing || host;
+      for (let row = 4; row < rows - 4; row++) {
+        for (let col = 4; col < cols - 4; col++) {
+          if (!seen[row * cols + col]) continue;
+          const x = (col + 0.5) * C, y = (row + 0.5) * C;
+          const distance = Math.hypot(x - anchor.x, y - anchor.y);
+          if (distance >= best || distance < (channel ? channel.width * 0.8 + 96 : 280)
+              || Math.hypot(host.x - x, host.y - y) < 210) continue;
+          if (channel && sideAt(x, y) * opposite < channel.width / 2 + 55) continue;
+          if (this._insideAny(this.solids, x, y, 26)
+              || targets.some((target) => Math.hypot(x - target.x, y - target.y) < 94)) continue;
+          point = { x, y };
+          best = distance;
+        }
+      }
+      if (!point) return null;
+      if (channel) crossing = channel.kind;
+      const station = this._track(new GS.Interactable(this.scene, point.x, point.y, {
+        type: 'station', texture: 'altimeter', prompt: 'İstasyonu kontrol et',
+        marker: { text: '📡', color: '#8bd2d5' },
+      }));
+      station.setVisible(false);
+      station.marker.setVisible(false);
+      return { ...GS.Residents.survey(location, crossing), host, station };
     }
 
     _reserve(r, opts, optional = false) {

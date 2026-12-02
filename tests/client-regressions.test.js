@@ -165,7 +165,7 @@ test('daily: a lost start acknowledgement retries with the same persisted reques
 
 test('story fanfare and full stars wait for the wallet result and play together once', async () => {
   const sounds = [], cards = [];
-  let credit;
+  let credit, land;
   const shop = {
     rewardLocation: (id, { stars, repeatable }) => {
       assert.equal(id, loc.id);
@@ -186,10 +186,12 @@ test('story fanfare and full stars wait for the wallet result and play together 
     cfg: CONFIG, world: { location: loc }, tier: CONFIG.PROGRESSION.tiers[0],
     locations: { markEscaped() {}, levelNumber: 1 }, route: [],
     survival: { restore() {}, clearPenalty() {} }, inventory: { add() {} },
-    dayNight: {}, weather: {}, score: { finishLevel: () => ({ stars: 3, points: 150 }) },
+    dayNight: {}, weather: {}, found: new Set(['sunstick']), score: { finishLevel: () => ({ stars: 3, points: 150 }) },
+    rescueFlight: { isPlaying: true, play: () => new Promise((resolve) => { land = resolve; }) },
     hud: { toast() {}, setObjective() {}, showCelebration(card) { cards.push(card); return true; } },
     audio: { sfx: (sound) => sounds.push(sound) },
-    pad: { showResult() {}, el: { result: { querySelector: (s) => s === '#pad-next' ? next : status } } },
+    pad: { showResult() {}, close() {}, open() {},
+      el: { result: { querySelector: (s) => s === '#pad-next' ? next : status } } },
     sys: { isActive: () => true },
   });
   scene._rewardCorrect({});
@@ -197,6 +199,9 @@ test('story fanfare and full stars wait for the wallet result and play together 
   assert.equal(cards.length, 0);
   assert.equal(sounds.length, 0);
   credit({ ok: true, coins: 20 });
+  await Promise.resolve();
+  assert.equal(cards.length, 0);
+  land();
   await scene.shopReward;
   assert.equal(next.disabled, false);
   assert.equal(cards.length, 1);

@@ -47,10 +47,11 @@
      * @param {Array<{loc:object, stars?:number}>} opts.route kurtulunan yerler (sırayla)
      * @param {boolean} [opts.animateLast] son bayrağı yeni gibi canlandır
      * @param {boolean} [opts.labels]      enlem çizgisi etiketleri
+     * @param {boolean} [opts.connect]     bölge işaretlerini sırayla bağla
      * @param {string}  [opts.className]
      * @returns {string} SVG
      */
-    svg({ route = [], animateLast = false, labels = true, className = '' } = {}) {
+    svg({ route = [], animateLast = false, labels = true, connect = true, className = '' } = {}) {
       const M = GS.WORLD_MAP;
       const id = `rm${++uid}`;
       const pts = route.map((r) => {
@@ -66,7 +67,7 @@
 
       // Sıçrama yayları: iki nokta arasında yukarı kavisli eğri
       const arcs = [];
-      for (let i = 1; i < pts.length; i++) {
+      for (let i = 1; connect && i < pts.length; i++) {
         const a = pts[i - 1];
         const b = pts[i];
         const mx = (a.x + b.x) / 2;

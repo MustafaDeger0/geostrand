@@ -36,12 +36,15 @@
   GS.achievements = new GS.Achievements(safeStorage());
   GS.trophies = new GS.Trophies(document, GS.achievements);
   GS.daily = new GS.DailyChallenge(document);
+  GS.field = new GS.FieldObservation(document);
+  GS.weeklyPanel = new GS.WeeklyPanel(document);
   GS.shop = new GS.ExplorerShop(safeStorage(), navigator.locks, GS.LOCATIONS.map((location) => location.id), {
     previousHero: GS.HeroStore.load(),
     defaultHero: GS.CharacterRenderer.DEFAULT,
   });
   GS.hub = new GS.PlayerHub(document);
   GS.dailyRun = null;
+  GS.weeklyRun = null;
   GS.learningMode = false;
   GS.daily.retryPending();
   window.addEventListener('online', () => GS.daily.retryPending());
@@ -81,6 +84,41 @@
     streakEl.classList.toggle('hidden', st.streak < 1);
   }
   refreshDailyStatus();
+
+  function weeklyState() {
+    const plan = GS.WeeklyExpedition.plan(GS.Daily.dateKey(), GS.Daily.hash, GS.LOCATIONS);
+    const saved = GS.shop.snapshot().weekly;
+    const progress = saved.key === plan.key ? saved.stars : [];
+    return { plan, progress };
+  }
+
+  function openWeekly() {
+    if (GS.game || GS._startingDaily || GS.creator.isOpen || GS.cutscene.isPlaying || GS.lobby.isOpen
+      || GS.hub.isOpen || GS.weeklyPanel.isOpen || document.getElementById('btn-race').disabled) return;
+    const { plan, progress } = weeklyState();
+    GS.weeklyPanel.open(plan, progress, { start: startWeekly });
+  }
+
+  function startWeekly() {
+    if (GS.game) return;
+    const { plan, progress } = weeklyState();
+    if (progress.length >= plan.steps.length) {
+      openWeekly();
+      return;
+    }
+    GS.audio.init();
+    if (!GS.creator.hasSaved) {
+      GS.creator.open({ mode: 'start', onSave: startWeekly });
+      return;
+    }
+    GS.weeklyRun = plan;
+    launch();
+  }
+
+  const { plan: weeklyPlan, progress: weeklyProgress } = weeklyState();
+  document.getElementById('weekly-status').textContent = weeklyProgress.length
+    ? weeklyPlan.title + ' · ' + weeklyProgress.length + '/' + weeklyPlan.steps.length
+    : weeklyPlan.title + ' · +' + weeklyPlan.reward + ' jeton';
 
   function refreshIntroPortrait() {
     GS.CharacterRenderer.drawPortrait(document.getElementById('intro-portrait'), GS.creator.equipped);
@@ -192,16 +230,15 @@
     }
   }
 
-  function startLearning(preview3D = false) {
+  function startLearning() {
     if (GS.hub.isOpen || GS.game || GS._startingDaily || GS.cutscene.isPlaying || GS.creator.isOpen || GS.lobby.isOpen || GS.guide.isOpen || GS.trophies.isOpen) return;
     GS.audio.init();
     if (!GS.creator.hasSaved) {
-      GS.creator.open({ mode: 'start', onSave: () => startLearning(preview3D) });
+      GS.creator.open({ mode: 'start', onSave: startLearning });
       return;
     }
     GS.dailyRun = null;
     GS.learningMode = true;
-    GS.preview3D = preview3D;
     launch(false, 'GameScene');
   }
 
@@ -279,6 +316,8 @@
   GS.handleBack = function handleBack() {
     const hidden = (id) => document.getElementById(id).classList.contains('hidden');
     if (GS.cutscene.isPlaying) return GS.cutscene.skip();
+    if (GS.weeklyPanel.isOpen) return GS.weeklyPanel.close();
+    if (GS.field.isOpen) return GS.field.close();
     if (GS.trophies.isOpen) return GS.trophies.close();
     if (GS.daily.isOpen) return GS.returnToMainMenu();
     if (GS.creator.isOpen) return GS.creator.close(false);
@@ -306,7 +345,8 @@
     GS.audio.pause();
     const scene = activeScene();
     if (scene && scene.scene.key === 'GameScene' && !scene.cinematic && !scene.survival.isDead
-      && !scene.menu.isOpen && !scene.traveling && !scene.hud.celebrationOpen) {
+      && !scene.menu.isOpen && !scene.traveling && !scene.hud.celebrationOpen
+      && !scene.shopReward && !GS.field.isOpen && !GS.weeklyPanel.isOpen) {
       scene.pad.close();
       scene.menu.open();
     }
@@ -319,20 +359,20 @@
   document.getElementById('btn-start').addEventListener('click', start);
   document.getElementById('btn-learn').addEventListener('click', () => startLearning());
   document.getElementById('btn-daily').addEventListener('click', startDaily);
+  document.getElementById('btn-weekly').addEventListener('click', openWeekly);
   document.getElementById('btn-hero').addEventListener('click', () => GS.hub.open('profile', { onClose: refreshIntroPortrait }));
   document.getElementById('btn-market').addEventListener('click', () => {
     const raceLoading = document.getElementById('btn-race').disabled;
     if (!GS.hub.isOpen && !GS._startingDaily && !raceLoading) GS.hub.open('shop', { onClose: refreshIntroPortrait });
   });
-  document.getElementById('btn-settings').addEventListener('click', () => {
-    GS.hub.open('settings', { onPreview: () => startLearning(true) });
-  });
+  document.getElementById('btn-settings').addEventListener('click', () => GS.hub.open('settings'));
   document.addEventListener('keydown', function onIntroKey(e) {
     if (GS.game) {
       document.removeEventListener('keydown', onIntroKey);
       return;
     }
-    if (GS.hub.isOpen || GS.creator.isOpen || GS.guide.isOpen || GS.cutscene.isPlaying || GS.lobby.isOpen || GS.trophies.isOpen) return;
+    if (e.defaultPrevented || GS.weeklyPanel.isOpen || GS.hub.isOpen || GS.creator.isOpen || GS.guide.isOpen
+      || GS.cutscene.isPlaying || GS.lobby.isOpen || GS.trophies.isOpen) return;
     if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') start();
     if (e.key === 'f' || e.key === 'F') GS.toggleFullscreen();
   });

@@ -32,7 +32,14 @@
             <div class="hub-shop-links">
               <button type="button" class="btn-ghost" id="hub-market">🛍 Kâşif Pazarı</button>
               <button type="button" class="btn-ghost" id="hub-wardrobe">🎒 Dolabım</button>
+              <button type="button" class="btn-ghost" id="hub-journal-open">🗺️ Keşif defteri</button>
             </div>
+          </div>
+          <div id="hub-journal" class="hub-section hidden">
+            <p id="hub-journal-count"></p>
+            <div id="hub-journal-map"></div>
+            <div id="hub-journal-cards" class="journal-cards"></div>
+            <button type="button" class="btn-ghost" id="hub-journal-back">Profilime dön</button>
           </div>
           <div id="hub-shop" class="hub-section hidden"></div>
           <div id="hub-settings" class="hub-section">
@@ -43,16 +50,16 @@
               <button type="button" class="btn-ghost" id="hub-guide">📖 Rehber</button>
               <button type="button" class="btn-ghost" id="hub-full">⛶ Tam ekranı aç / kapat</button>
             </div>
-            <details class="hub-settings-extra">
-              <summary>Deneysel</summary>
-              <button type="button" class="btn-ghost" id="hub-preview">3D prototipi dene</button>
-            </details>
           </div>
           <div id="hub-dialogue" class="hub-section">
             <div class="hub-identity"><canvas id="hub-resident" width="96" height="128" aria-hidden="true"></canvas><h3 id="hub-resident-name"></h3></div>
             <p id="hub-speech"></p><p class="hub-tip" id="hub-tip"></p>
             <p class="hub-note">Bölge sakinlerinin gözlemlerini, topladığın ipuçlarıyla birlikte değerlendir.</p>
-            <button type="button" class="btn-signal" id="hub-goodbye">Görüşürüz</button>
+            <div id="hub-quest" class="hub-quest" hidden>
+              <h3 id="hub-quest-title"></h3><p id="hub-quest-text"></p>
+              <button type="button" class="btn-signal" id="hub-quest-accept">Görevi kabul et</button>
+            </div>
+            <button type="button" class="btn-ghost" id="hub-goodbye">Görüşürüz</button>
           </div>
         </section>`;
       doc.body.appendChild(this.root);
@@ -67,10 +74,15 @@
       $('hub-wardrobe').addEventListener('click', () => this._showView('shop', 'wardrobe'));
       $('hub-trophies').addEventListener('click', () => this._openPanel('hub-trophies', (resume) => GS.trophies.open(resume)));
       $('hub-guide').addEventListener('click', () => this._openPanel('hub-guide', (resume) => GS.guide.open('play', { onClose: resume })));
-      $('hub-preview').addEventListener('click', () => {
-        const start = this.onPreview;
+      $('hub-journal-open').addEventListener('click', () => this._showView('journal'));
+      $('hub-journal-back').addEventListener('click', () => {
+        this._showView('profile');
+        $('hub-journal-open').focus();
+      });
+      $('hub-quest-accept').addEventListener('click', () => {
+        const accept = this.onAccept;
         this.close();
-        start?.();
+        accept?.();
       });
       $('hub-close').addEventListener('click', () => this.close());
       $('hub-goodbye').addEventListener('click', () => this.close());
@@ -112,7 +124,7 @@
         if (event.key === 'Escape') {
           event.preventDefault(); event.stopImmediatePropagation(); this.close();
         } else if (event.key === 'Tab') {
-          const nodes = [...this.root.querySelectorAll('button, input')].filter((n) => n.getClientRects().length && !n.disabled);
+          const nodes = [...this.root.querySelectorAll('button, input, summary')].filter((n) => n.getClientRects().length && !n.disabled);
           const first = nodes[0], last = nodes[nodes.length - 1];
           if (event.shiftKey ? doc.activeElement === first : doc.activeElement === last) {
             event.preventDefault(); (event.shiftKey ? last : first).focus();
@@ -120,12 +132,12 @@
         }
       }, true);
     }
-    open(view, { onSave, onClose, onPreview, resident, appearance } = {}) {
+    open(view, { onSave, onClose, resident, appearance, quest, onAccept } = {}) {
       if (this.isOpen) this.close();
       this.returnFocus = this.doc.activeElement;
       this.onSave = onSave;
       this.onClose = onClose;
-      this.onPreview = onPreview;
+      this.onAccept = onAccept;
       this.isOpen = true;
       this.doc.getElementById('intro').inert = true;
       this._showView(view);
@@ -136,27 +148,31 @@
           input.nextElementSibling.textContent = input.value + '%';
         });
         this.$('hub-mute').checked = settings.muted;
-        const preview = this.$('hub-preview').closest('details');
-        preview.hidden = !onPreview;
-        preview.open = false;
       }
       if (view === 'dialogue') {
         this.$('hub-resident-name').textContent = resident.name;
         this.$('hub-speech').textContent = resident.text;
         this.$('hub-tip').textContent = resident.tip;
         GS.CharacterRenderer.drawPortrait(this.$('hub-resident'), appearance);
+        this.$('hub-quest').hidden = !quest;
+        if (quest) {
+          this.$('hub-quest-title').textContent = quest.title;
+          this.$('hub-quest-text').textContent = quest.text;
+          this.$('hub-quest-accept').hidden = !onAccept;
+        }
       }
       this.root.classList.remove('hidden');
       this.$('hub-close').focus();
     }
     _showView(view, shopView = 'market') {
-      ['profile', 'shop', 'settings', 'dialogue'].forEach((id) => this.$('hub-' + id).classList.toggle('hidden', id !== view));
+      ['profile', 'shop', 'settings', 'dialogue', 'journal'].forEach((id) => this.$('hub-' + id).classList.toggle('hidden', id !== view));
       this.root.classList.toggle('hub-shop-open', view === 'shop');
       this.$('hub-shop-balance').classList.toggle('hidden', view !== 'shop');
       this.$('hub-title').textContent = {
-        profile: 'Profilim', shop: 'Kâşif Pazarı', settings: 'Ayarlar', dialogue: 'Bölgeden bir ses',
+        profile: 'Profilim', shop: 'Kâşif Pazarı', settings: 'Ayarlar', dialogue: 'Bölgeden bir ses', journal: 'Keşif defteri',
       }[view];
       if (view === 'profile') this._profile();
+      if (view === 'journal') this._journal();
       if (view === 'shop') this.shopPanel.open(shopView);
       this.root.querySelector('.player-hub-card').scrollTop = 0;
       this.$('hub-close').focus();
@@ -182,6 +198,38 @@
         .slice(0, 3).map((badge) => badge.def.icon).join(' ');
       this.$('hub-streak').textContent = GS.daily.status().streak + ' gün';
     }
+    _journal() {
+      const { locations, discoveries } = GS.shop.snapshot();
+      const route = GS.LOCATIONS.filter((loc) => locations.includes(loc.id))
+        .map((loc) => ({ loc, stars: discoveries[loc.id]?.stars }));
+      this.$('hub-journal-count').textContent = route.length
+        ? route.length + ' / ' + GS.LOCATIONS.length + ' bölge keşfedildi'
+        : 'Bir bölgeden kurtulduğunda ilk keşif kaydın burada görünecek.';
+      this.$('hub-journal-map').innerHTML = GS.RouteMap.svg({ route, labels: false, connect: false });
+      const cards = route.map(({ loc, stars }) => {
+        const item = this.doc.createElement('details');
+        const header = this.doc.createElement('summary');
+        const body = this.doc.createElement('ul');
+        header.textContent = loc.name + (stars ? ' · ' + '★'.repeat(stars) : '');
+        const ids = discoveries[loc.id]?.clues || [];
+        const notes = GS.ClueFactory.build(loc, ids, { landforms: GS.LANDFORMS });
+        for (const id of ids) {
+          const line = this.doc.createElement('li');
+          const clue = notes[id];
+          line.textContent = clue.icon + ' ' + clue.title + ' · ' + clue.tags.join(', ');
+          body.appendChild(line);
+        }
+        if (!ids.length) {
+          const line = this.doc.createElement('li');
+          line.textContent = 'Bu keşif için kayıtlı saha gözlemi yok.';
+          body.appendChild(line);
+        }
+        item.append(header, body);
+        return item;
+      });
+      this.$('hub-journal-cards').replaceChildren(...cards);
+    }
+
     close() {
       if (!this.isOpen) return;
       this.isOpen = false;
@@ -189,7 +237,7 @@
       const callback = this.onClose;
       this.onClose = null;
       this.onSave = null;
-      this.onPreview = null;
+      this.onAccept = null;
       this.doc.getElementById('intro').inert = false;
       if (callback) callback();
       if (this.returnFocus && this.returnFocus.isConnected) this.returnFocus.focus();

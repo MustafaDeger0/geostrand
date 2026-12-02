@@ -170,6 +170,14 @@
           [72, 76, 79, 84].forEach((m, i) => this.tone(out, 'triangle', mtof(m), mtof(m), t + i * 0.09, 0.35, 0.1));
           this.tone(this.reverb, 'sine', mtof(84), mtof(84), t + 0.3, 0.8, 0.06);
           break;
+        case 'rescueFlight':
+          if (this.muted || !this.settings.sfx) break;
+          for (let i = 0; i < 11; i++) {
+            const level = 0.026 + 0.004 * i;
+            this.noiseBurst(out, t + i * 0.108, 0.09, 'lowpass', 350, level);
+          }
+          this.tone(out, 'triangle', 116, 72, t, 1.24, 0.036, 310, 0.36);
+          break;
         case 'celebration': {
           if (this.muted || !this.settings.master || !this.settings.sfx) break;
           // Üç yıldızın girişini izleyen, son akorda çözülen kısa fanfar.
