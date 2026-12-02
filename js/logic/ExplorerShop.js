@@ -62,6 +62,12 @@
 
   const items = new Map(CATALOG.map((item) => [item.id, item]));
   const dateKey = /^\d{4}-\d{2}-\d{2}$/;
+  const CLUE_IDS = ['tree', 'soil', 'sunstick', 'altimeter', 'fauna'];
+  const rating = (stars) => Number.isInteger(stars) && stars >= 1 && stars <= 3;
+  const clueIds = (value) => CLUE_IDS.filter((id) => Array.isArray(value) && value.includes(id));
+  const cleanDiscoveries = (value) => Object.fromEntries(Object.entries(value || {})
+    .filter(([id, entry]) => /^[a-z][a-z0-9-]*$/.test(id) && rating(entry?.stars))
+    .map(([id, entry]) => [id, { stars: entry.stars, clues: clueIds(entry.clues) }]));
   const clean = (record = {}) => {
     const owned = Array.isArray(record.owned) ? [...new Set(record.owned.filter((id) => items.has(id)))] : [];
     const equipped = {};
@@ -75,6 +81,12 @@
       styleMigrated: record.styleMigrated === true,
       locations: Array.isArray(record.locations) ? [...new Set(record.locations.filter((id) => typeof id === 'string'))] : [],
       daily: typeof record.daily === 'string' && dateKey.test(record.daily) ? record.daily : '',
+      discoveries: cleanDiscoveries(record.discoveries),
+      weekly: {
+        key: dateKey.test(record.weekly?.key || '') ? record.weekly.key : '',
+        stars: Array.isArray(record.weekly?.stars) && record.weekly.stars.every(rating)
+          ? record.weekly.stars.slice(0, 3) : [],
+      },
     };
   };
 
@@ -155,15 +167,40 @@
       });
     }
 
-    rewardLocation(id, { stars, repeatable = false } = {}) {
-      const coins = Number.isInteger(stars) ? REGION_REWARDS[stars] : 0;
+    rewardLocation(id, { stars, repeatable = false, observations } = {}) {
       return this._change((state) => {
-        if (!coins || !this.locations.has(id)) return { ok: false };
+        if (!rating(stars) || !this.locations.has(id)) return { ok: false };
         const first = !state.locations.includes(id);
-        if (!first && !repeatable) return { ok: false };
         if (first) state.locations.push(id);
+        const updated = observations && this._recordDiscovery(state, id, stars, observations);
+        const coins = (first || repeatable) ? REGION_REWARDS[stars] : 0;
+        if (!coins && !updated) return { ok: false };
         state.coins += coins;
         return { ok: true, coins, balance: state.coins };
+      });
+    }
+
+    _recordDiscovery(state, id, stars, observations) {
+      const previous = state.discoveries[id];
+      const clues = clueIds([...(previous?.clues || []), ...observations]);
+      const best = Math.max(previous?.stars || 0, stars);
+      state.discoveries[id] = { stars: best, clues };
+      return !previous || previous.stars !== best || previous.clues.length !== clues.length;
+    }
+
+    recordWeekly(plan, stage, id, stars, observations) {
+      return this._change((state) => {
+        if (!dateKey.test(plan.key) || !rating(stars) || !this.locations.has(id)
+            || plan.steps.length !== 3 || plan.steps[stage]?.location?.id !== id || plan.key < state.weekly.key) return { ok: false };
+        const progress = state.weekly.key === plan.key ? state.weekly.stars : [];
+        if (progress.length !== stage) return { ok: false };
+        state.weekly = { key: plan.key, stars: [...progress, stars] };
+        if (!state.locations.includes(id)) state.locations.push(id);
+        this._recordDiscovery(state, id, stars, observations);
+        const finished = state.weekly.stars.length === plan.steps.length;
+        const coins = REGION_REWARDS[stars] + (finished ? plan.reward : 0);
+        state.coins += coins;
+        return { ok: true, coins, progress: state.weekly.stars };
       });
     }
 

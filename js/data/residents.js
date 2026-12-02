@@ -36,5 +36,21 @@
         : 'Engebeli yerlerde açık patikalardan yürümek daha güvenli.';
     return { name: index ? 'Deniz' : 'Ada', text: lines[index % lines.length], tip: terrain };
   }
-  root.Residents = { dialogue };
+  const SURVEYS = {
+    EKVATORAL: ['Yağmur ölçümü', 'Yağmur bastırmadan ölçüm istasyonunu kontrol eder misin?', 'water'],
+    COL: ['Kuru zemin', 'Rüzgâr ölçüm yerini kumla kapatmadan önce istasyona uğrar mısın?', 'water'],
+    AKDENIZ: ['Sulama kaydı', 'Akşam sulamasını ayarlamak için istasyondaki zemin kaydına bakar mısın?', 'water'],
+    MUSON: ['Su seviyesi', 'Yağmur bastırmadan istasyondaki su seviyesi kaydını kontrol eder misin?', 'water'],
+    SERT_KARASAL: ['Don ölçümü', 'Toprak daha da soğumadan istasyondaki don gözlemine bakar mısın?', 'heat'],
+    TUNDRA: ['Donmuş zemin', 'Rüzgâr kuvvetlenmeden istasyondaki toprak kaydına bakar mısın?', 'heat'],
+  };
+
+  function survey(location, crossing) {
+    const [title, request, item] = SURVEYS[location.climate];
+    const way = crossing === 'river' ? 'İstasyon karşı kıyıda. Köprüden geç.'
+      : crossing === 'canyon' ? 'İstasyon karşı yamaçta. Geçidi kullan.' : 'İstasyonun yönünü mavi işaret gösterir.';
+    return { title, request: request + ' ' + way, item, clue: location.clues.soil.text };
+  }
+
+  root.Residents = { dialogue, survey };
 })(typeof module !== 'undefined' && module.exports ? module.exports : (window.GS = window.GS || {}));

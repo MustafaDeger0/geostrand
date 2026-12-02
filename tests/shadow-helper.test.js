@@ -65,33 +65,10 @@ test('manual calculation and restoring the observed measurement do not change th
   assert.match(elements['shadow-answer'].textContent, /0,58/);
 });
 
-const geometry = require('../js/render/Region3DGeometry').Region3DGeometry;
-const { ClueFactory } = require('../js/logic/ClueFactory');
-const camera = { width: 900, height: 520, x: 1200, y: 900, zoom: 0.8 };
-
-test('3D ground taps reverse the tilted camera projection', () => {
-  for (const [x, y] of [[1100, 1050], [1200, 900], [1600, 510]]) {
-    const point = geometry.project(x, y, 0, camera);
-    const ground = geometry.groundPoint(point.x, point.y, camera);
-    assert.ok(Math.abs(ground.x - x) < 1e-9);
-    assert.ok(Math.abs(ground.y - y) < 1e-9);
-  }
-  const up = geometry.screenVector(0, -0.6);
-  const projected = geometry.project(camera.x + up.x, camera.y + up.y, 0, camera);
-  assert.ok(Math.abs(projected.x - camera.width / 2) < 1e-9);
-  assert.ok(projected.y < camera.height / 2);
-  assert.ok(Math.abs(Math.hypot(up.x, up.y) - 0.6) < 1e-9);
-});
-
-test('3D sun stick and Pad share the measured equinox length and direction', () => {
-  for (const hemisphere of ['KUZEY', 'GUNEY']) {
-    const clue = ClueFactory.sunStickClue({ latitude: 37, hemisphere });
-    const tip = geometry.shadowEnd(camera.x, camera.y, clue.shadow);
-    const distance = Math.hypot(tip.x - camera.x, tip.y - camera.y);
-    assert.ok(Math.abs(distance / geometry.STICK_HEIGHT - clue.shadow.length) < 1e-9);
-    assert.equal(Pad.latitudeFromShadow(clue.shadow.length.toFixed(2)), 37);
-    const p = geometry.project(tip.x, tip.y, 0, camera);
-    assert.equal(p.y < camera.height / 2, hemisphere === 'KUZEY');
-    assert.equal(p.x < camera.width / 2, hemisphere === 'KUZEY');
-  }
+const { matchesShadow } = require('../js/ui/FieldObservation');
+test('field ruler accepts a reading near the shadow tip and rejects invalid readings', () => {
+  assert.equal(matchesShadow(0.63, 0.58), true);
+  assert.equal(matchesShadow(0.49, 0.58), false);
+  assert.equal(matchesShadow(Infinity, 0.58), false);
+  assert.equal(matchesShadow(0, 0.052), true);
 });

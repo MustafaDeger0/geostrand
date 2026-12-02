@@ -43,20 +43,17 @@
     create() {
       const C = GS.CONFIG;
       this.cfg = C;
-      this.preview3D = this.scene.key === 'GameScene' && !!GS.preview3D;
-      this.previewView = null;
 
       // --- Mantık katmanı (Phaser'dan bağımsız) --------------------------
       this.bus = new GS.EventBus();
       this.survival = new GS.SurvivalSystem(C.SURVIVAL, this.bus, GS.EVENTS);
-      this.dayNight = new GS.DayNightCycle(this.preview3D ? { ...C.DAY_NIGHT, startHour: 12 } : C.DAY_NIGHT);
+      this.dayNight = new GS.DayNightCycle(C.DAY_NIGHT);
       this.inventory = new GS.Inventory(C.INVENTORY.starting);
       this.evaluator = new GS.PredictionEvaluator({
         latitudeTolerance: C.PREDICTION.latitudeTolerance,
         climates: GS.CLIMATES,
       });
-      const locations = this.preview3D ? GS.LOCATIONS.filter((loc) => loc.id === 'antalya') : GS.LOCATIONS;
-      this.locations = new GS.LocationManager(locations);
+      this.locations = new GS.LocationManager(GS.LOCATIONS);
       this.score = new GS.ScoreKeeper(C.SCORE);
 
       // --- Dünya, oyuncu, kamera -----------------------------------------
@@ -85,11 +82,13 @@
 
       // --- Oyun sistemleri (Phaser'a bağlı) ------------------------------
       this.worldBuilder = new GS.WorldBuilder(this, C.WORLD);
+      this.rescueFlight = new GS.RescueFlight(this, document.getElementById('rescue-status'));
+      this.targets = [];
       this.interaction = new GS.InteractionSystem(this, this.player, this.bus, C.PLAYER.interactRange);
       // Telefon / tablet: kaydır (joystick) ya da dokunduğun yere yürü
       this.touch = new GS.TouchControls(this, this.player, {
         range: C.PLAYER.interactRange,
-        getTargets: () => (this.world ? [...this.world.interactables, ...this.world.crates, ...this.world.residents] : []),
+        getTargets: () => this.targets,
         onInteract: (obj) => this.bus.emit(GS.EVENTS.INTERACT, obj),
       });
       this.lighting = new GS.LightingOverlay(this, C.DAY_NIGHT);
@@ -121,6 +120,10 @@
       this.wrongsTotal = 0;
       // Günlük meydan okuma: main.js GS.dailyRun'ı kurar (sahne yeniden başlasa da korunur)
       this.daily = this.scene.key === 'GameScene' && GS.dailyRun ? { ...GS.dailyRun, ranked: GS.daily.claim(GS.dailyRun) } : null;
+      this.weekly = this.scene.key === 'GameScene' ? GS.weeklyRun : null;
+      const checkpoint = this.weekly && GS.shop.snapshot().weekly;
+      this.weeklyStage = checkpoint && checkpoint.key === this.weekly.key ? checkpoint.stars.length : 0;
+      this.weeklySaveFailed = false;
       this._dailyStartedAt = Date.now();
       this._sending = false;
       this._pendingGuess = null;
@@ -128,7 +131,7 @@
       this.dailyResults = [];
       this._dailyDone = false;
       this.learning = this.scene.key === 'GameScene' && !!GS.learningMode;
-      if (this.scene.key === 'GameScene' && !this.preview3D) GS.achievements.runStart();
+      if (this.scene.key === 'GameScene') GS.achievements.runStart();
       if (this.learning) this.coach = new GS.LearningCoach(document, () => this._openPad());
       this._begin();
       if (this.daily && this.daily.message) this.hud.toast(this.daily.message, 'info');
@@ -148,28 +151,37 @@
       bus.on(E.INTERACT, (obj) => {
         if (this._isBlocked() || this.survival.isDead) return;
         if (obj.type === 'npc') {
-          this._setGameKeyboard(false);
-          this.touch.cancelMove();
-          GS.hub.open('dialogue', { resident: obj.resident, appearance: obj.appearance,
-            onClose: () => this._setGameKeyboard(true) });
+          this._speakResident(obj);
           return;
         }
         if (obj.type === 'crate') {
           this._openCrate(obj);
           return;
         }
-        this.audio.sfx('interact');
-        obj.markInspected();
-        this.found.add(obj.type);
-        this._updateObjective();
-        this.pad.addNote(obj.clue);
-        this.pad.open(obj.clue);
+        if (obj.type === 'station') {
+          this._completeFieldQuest();
+          return;
+        }
+        const inspect = () => {
+          this.audio.sfx('interact');
+          obj.markInspected();
+          this.found.add(obj.type);
+          this._updateObjective();
+          this.pad.addNote(obj.clue);
+          this.pad.open(obj.clue);
+        };
+        if (this.scene.key === 'GameScene' && !obj.inspected && ['sunstick', 'soil', 'tree'].includes(obj.type)
+            && GS.field.root.showModal) {
+          this.touch.cancelMove();
+          this._setGameKeyboard(false);
+          GS.field.open(obj, this.world.location, { onSave: inspect, onClose: () => this._setGameKeyboard(true) });
+        } else inspect();
       });
 
       // Pad / menü açılınca Phaser klavyesini sustur (form alanları tuşları alabilsin)
-      bus.on(E.PAD_OPENED, () => {
+      bus.on(E.PAD_OPENED, ({ quiet } = {}) => {
         this._setGameKeyboard(false);
-        this.audio.sfx('padOpen');
+        if (!quiet) this.audio.sfx('padOpen');
       });
       bus.on(E.PAD_CLOSED, () => this._setGameKeyboard(true));
       bus.on(E.MENU_OPENED, () => this._setGameKeyboard(false));
@@ -227,6 +239,79 @@
       });
     }
 
+    _speakResident(obj) {
+      const task = this.world.quest;
+      const ownTask = task?.host === obj && !this.levelSolved;
+      const state = this.questState;
+      const quest = ownTask ? {
+        title: task.title,
+        text: ({ active: 'İstasyonu mavi işaretten bulabilirsin.', done: 'Teşekkürler, ölçüm kaydını aldım.',
+          expired: 'Bu sefer ölçüm yetişmedi.' })[state] || task.request + ' 50 saniyen var.',
+      } : null;
+      this._setGameKeyboard(false);
+      this.touch.cancelMove();
+      GS.hub.open('dialogue', {
+        resident: obj.resident, appearance: obj.appearance, quest,
+        onAccept: ownTask && state === 'available' ? () => this._acceptFieldQuest() : null,
+        onClose: () => this._setGameKeyboard(true),
+      });
+    }
+
+    _refreshTargets() {
+      if (!this.world) return;
+      const { interactables, crates, residents, quest } = this.world;
+      this.targets = [...interactables, ...crates, ...residents];
+      if (this.questState === 'active') this.targets.push(quest.station);
+      this.interaction.setTargets(this.targets);
+    }
+
+    _acceptFieldQuest() {
+      const task = this.world.quest;
+      if (!task || this.questState !== 'available') return;
+      this.questState = 'active';
+      this.questDeadline = this.elapsed + 50;
+      task.station.setVisible(true);
+      task.station.marker.setVisible(true);
+      this._refreshTargets();
+      this._updateFieldQuest();
+      this.hud.toast(task.request, 'info');
+    }
+
+    _updateFieldQuest() {
+      if (this.questState !== 'active') return;
+      const left = Math.ceil(this.questDeadline - this.elapsed);
+      if (left > 0) {
+        this.hud.setQuest(this.world.quest.title, left);
+        return;
+      }
+      this.questState = 'expired';
+      this.world.quest.station.marker.setVisible(false);
+      this._refreshTargets();
+      this.hud.setQuest(null);
+      this.hud.toast('İstasyon görevinin süresi doldu. Keşfe devam edebilirsin.', 'info');
+    }
+
+    _completeFieldQuest() {
+      if (this.questState !== 'active') return;
+      const task = this.world.quest;
+      this.questState = 'done';
+      task.station.markInspected();
+      this._refreshTargets();
+      this.hud.setQuest(null);
+      this.inventory.add(task.item);
+      const item = this.cfg.INVENTORY.items[task.item];
+      this.hud.toast('İstasyon kaydı: ' + task.clue, 'success');
+      this.hud.toast(item.icon + ' ' + item.label + ' çantana eklendi.', 'success');
+      this.audio.sfx('loot');
+      const soil = this.world.interactables.find((target) => target.type === 'soil');
+      if (soil && !soil.inspected) {
+        soil.markInspected();
+        this.found.add(soil.type);
+        this.pad.addNote(soil.clue);
+        this._updateObjective();
+      }
+    }
+
     _bindKeys() {
       const kb = this.input.keyboard;
       Object.entries(this.cfg.INVENTORY.items).forEach(([type, item]) => {
@@ -259,6 +344,7 @@
         this.dayNight.update(gameDt);                                // 1) Zaman
         this.survival.update(gameDt, this._currentEnvironment());   // 2) Hayatta kalma
       }
+      this._updateFieldQuest();
 
       // 3) Oyuncu ve etkileşim (klavye + dokunmatik)
       this.touch.setEnabled(!blocked);
@@ -268,11 +354,12 @@
 
       // 4) Görsel güncellemeler
       this.world.update(this.dayNight.lightLevel);
-      if (this.previewView) this.previewView.render(time, !blocked);
-      else this.lighting.update(this.dayNight.darkness, this.player);
+      this.lighting.update(this.dayNight.darkness, this.player);
       this.weatherFX.update(dt);
       this.hud.render(this._hudView());
-      this.indicators.update(this.cameras.main, this.world.interactables, !blocked && this.showArrows, this.previewView);
+      this.indicators.update(this.cameras.main, this.world.interactables, !blocked && this.showArrows);
+      if (this.world.quest) this.indicators.update(this.cameras.main, [this.world.quest.station],
+        !blocked && this.questState === 'active');
 
       // 5) Ses: ortam karışımı + ayak sesleri (müzik kendi zamanlayıcısıyla çalar)
       this.audio.update(dt, {
@@ -285,7 +372,8 @@
 
     /** Zaman tamamen durur mu? (menü, rehber, karakter oluşturucu, uçuş) */
     _isHalted() {
-      return this._sending || this.shopReward || this.hud.celebrationOpen || this.cinematic
+      return this._sending || this.shopReward || this.rescueFlight.isPlaying || GS.field.isOpen
+        || GS.weeklyPanel.isOpen || this.hud.celebrationOpen || this.cinematic
         || this.menu.isOpen || this.traveling || GS.guide.isOpen || GS.creator.isOpen || GS.hub.isOpen;
     }
 
@@ -319,6 +407,11 @@
     // ================================================================== //
     async _handlePrediction(guess) {
       if (this.levelSolved || this.survival.isDead || this._sending) return;
+      if (this.weekly && !this.found.has('sunstick')) {
+        this.hud.toast('Haftalık rota için önce güneş çubuğunun gölgesini ölç.', 'info');
+        this.pad.showMessage('Koordinatı göndermeden önce güneş çubuğunun gölgesini ölç.');
+        return;
+      }
 
       const errors = this.evaluator.validate(guess, this.tier.fields);
       if (errors.length) {
@@ -359,6 +452,12 @@
     _rewardCorrect(result, authoritative) {
       const { bonusAmount, autoApply } = this.cfg.REWARD;
       this.levelSolved = true;
+      if (this.questState === 'active') {
+        this.questState = 'expired';
+        this.world.quest.station.marker.setVisible(false);
+        this._refreshTargets();
+        this.hud.setQuest(null);
+      }
       this.locations.markEscaped();
       this.survival.clearPenalty();
       let scored = this.score.finishLevel(this.locations.levelNumber, this.tier.index);
@@ -375,7 +474,6 @@
         this.inventory.add('water');
         this.inventory.add('heat');
       }
-      this.hud.toast(`Doğru! ${'⭐'.repeat(scored.stars)} +${scored.points} puan, çantana su ve ısı eklendi`, 'success');
 
       // Kurtuluş haritası + rozetler + günlük sonuç
       const solvedLoc = this.world.location;
@@ -393,6 +491,7 @@
         runScore: this.score.total,
       }));
       const dailyLast = this.daily && this.dailyResults.length >= GS.Daily.REGIONS;
+      const weeklyLast = this.weekly && this.weeklyStage === this.weekly.steps.length - 1;
 
       this._updateObjective();
       const loc = this.world.location;
@@ -409,7 +508,7 @@
         const ct = GS.CONTINENTS[loc.continent];
         badges.push(`${ct.icon} ${ct.label}`);
       }
-      const nextLabel = this.preview3D ? 'Ana menüye dön'
+      const nextLabel = weeklyLast ? 'Gölge karşılaştırmasını gör'
         : dailyLast ? 'Sonuçları gör' : 'Sonraki bölgeye uç';
       this.pad.showResult(result, {
         name: loc.name,
@@ -420,34 +519,42 @@
         fast: scored.fast,
         nextLabel,
       });
-      const celebrate = (coins) => {
-        const visible = !this.preview3D && (coins > 0 || scored.stars === 3) && this.hud.showCelebration({
-          place: loc.name, stars: scored.stars, points: scored.points, coins, nextLabel,
-        });
-        this.audio.sfx(visible ? 'celebration' : 'correct');
-      };
-      if (this.learning || !GS.shop) {
-        celebrate(0);
-        return;
-      }
       const status = this.pad.el.result.querySelector('.shop-quest-reward');
       const next = this.pad.el.result.querySelector('#pad-next');
       next.disabled = true;
-      const rewards = [GS.shop.rewardLocation(loc.id, { stars: scored.stars, repeatable: !this.daily })];
-      if (dailyLast) rewards.push(GS.shop.rewardDaily(this.daily.key));
-      this.shopReward = Promise.allSettled(rewards).then((results) => {
+      const rewards = [];
+      if (!this.learning && GS.shop) {
+        const observations = [...this.found];
+        if (this.weekly) rewards.push(GS.shop.recordWeekly(this.weekly, this.weeklyStage, loc.id, scored.stars, observations));
+        else rewards.push(GS.shop.rewardLocation(loc.id, { stars: scored.stars, repeatable: !this.daily, observations }));
+        if (dailyLast) rewards.push(GS.shop.rewardDaily(this.daily.key));
+      }
+      const rescue = this.rescueFlight.play();
+      if (this.rescueFlight.isPlaying) this.pad.close();
+      this.shopReward = Promise.all([rescue, Promise.allSettled(rewards)]).then(([, results]) => {
         if (!this.sys.isActive() || !status.isConnected) return;
         const coins = results.reduce((sum, item) => sum + (item.value?.coins || 0), 0);
         const failed = results.some((item) => item.status === 'rejected' || item.value?.reason === 'storage');
-        if (coins || failed) {
+        if (this.weekly) {
+          this.weeklySaveFailed = !results[0]?.value?.ok;
+          this.weeklyProgress = results[0]?.value?.progress;
+        }
+        if (coins || failed || this.weeklySaveFailed) {
           const balance = GS.shop.snapshot().coins.toLocaleString('tr-TR');
           const earned = coins ? `🪙 +${coins} Keşif Jetonu · Bakiye ${balance}` : '';
-          const error = failed ? 'Jeton ödülü bu cihaza kaydedilemedi.' : '';
+          const error = this.weeklySaveFailed ? 'Rota ilerlemesi kaydedilemedi. Ana menüden rotayı tekrar aç.'
+            : failed ? 'Jeton ödülü bu cihaza kaydedilemedi.' : '';
           status.textContent = [earned, error].filter(Boolean).join(' ');
           status.hidden = false;
         }
+        const label = this.weeklySaveFailed ? 'Ana menüye dön' : nextLabel;
         next.disabled = false;
-        celebrate(coins);
+        next.textContent = label;
+        this.pad.open(null, { quiet: true });
+        const visible = (coins > 0 || scored.stars === 3) && this.hud.showCelebration({
+          place: loc.name, stars: scored.stars, points: scored.points, coins, nextLabel: label,
+        });
+        this.audio.sfx(visible ? 'celebration' : 'correct');
       }).finally(() => { this.shopReward = null; });
     }
 
@@ -564,11 +671,12 @@
       this.traveling = true;
       if (this.shopReward) await this.shopReward;
       if (!this.sys.isActive()) return;
-      if (this.preview3D) {
-        GS.returnToMainMenu();
+      this.pad.close();
+      if (this.weeklySaveFailed) return GS.returnToMainMenu();
+      if (this.weekly && this.weeklyStage === this.weekly.steps.length - 1) {
+        GS.weeklyPanel.open(this.weekly, this.weeklyProgress, { onClose: () => GS.returnToMainMenu() });
         return;
       }
-      this.pad.close();
       const final = !!this.daily && this.dailyResults.length >= GS.Daily.REGIONS;
       this.hud.showTravel({ route: this.route, final });
       this.audio.sfx('arrive');
@@ -579,7 +687,7 @@
         if (done) return;
         done = true;
         if (GS.hub.isOpen) GS.hub.close();
-      window.clearTimeout(this._travelTimer);
+        window.clearTimeout(this._travelTimer);
         this._travelSkipOff();
         if (!this.sys.isActive()) return;
         this.hud.hideTravel();
@@ -632,17 +740,36 @@
         this._loadDailyLocation();
         return;
       }
+      if (this.weekly) {
+        this._loadWeeklyLocation();
+        return;
+      }
       const location = this.locations.next();
       const n = this.locations.levelNumber;
       const tiers = this.cfg.PROGRESSION.tiers;
       const tier = GS.Progression.tierFor(n, tiers);
-      const weather = this.preview3D ? GS.WEATHERS.clear
-        : GS.WEATHERS[GS.WeatherPicker.pick(location.climate, tier.weatherChance, GS.CLIMATE_WEATHER)];
-      const options = this.preview3D
-        ? { crates: 0, label: '3D keşif', levelNumber: n, seed: 50375 }
-        : { crates: tier.crates, label: `Bölge ${n}`, levelNumber: n };
-      this._buildLocation(location, tier, weather, options);
+      const weather = GS.WEATHERS[GS.WeatherPicker.pick(location.climate, tier.weatherChance, GS.CLIMATE_WEATHER)];
+      this._buildLocation(location, tier, weather, { crates: tier.crates, label: `Bölge ${n}`, levelNumber: n });
       this._afterLocationLoaded(n, tier, weather);
+    }
+
+    _loadWeeklyLocation() {
+      if (this.weeklyStage >= this.weekly.steps.length) {
+        GS.returnToMainMenu();
+        return;
+      }
+      const n = this.locations.levelNumber ? this.locations.levelNumber + 1 : this.weeklyStage + 1;
+      this.weeklyStage = n - 1;
+      const { location, seed } = this.weekly.steps[this.weeklyStage];
+      this.locations.levelNumber = n;
+      this.locations.current = location;
+      const tier = GS.Progression.tierFor(1, this.cfg.PROGRESSION.tiers);
+      const weather = GS.WEATHERS.clear;
+      this._buildLocation(location, tier, weather, {
+        crates: tier.crates, label: `Haftalık bölge ${n}/3`, levelNumber: n, seed,
+      });
+      this.hud.setRegionLabel(`Haftalık ${n}/3`);
+      this.hud.toast('Gölgeyi ölç, ardından Pad’den koordinatı gönder.', 'info');
     }
 
     /** Günlük: bölge, hava ve harita (tohum) günün planından; herkes için aynı */
@@ -702,7 +829,8 @@
 
       this.player.setPosition(this.spawn.x, this.spawn.y);
       this.player.body.reset(this.spawn.x, this.spawn.y);
-      const build = () => this.worldBuilder.build(location, clues, this.spawn, { crates, capturePreview: this.preview3D });
+      const fieldQuest = this.scene.key === 'GameScene' && !this.daily && !this.weekly && !this.learning;
+      const build = () => this.worldBuilder.build(location, clues, this.spawn, { crates, fieldQuest });
       if (seed === undefined) {
         this.world = build();
       } else {
@@ -714,7 +842,9 @@
       // Sabit çizimleri resme dönüştür (her karede yeniden çizilmesin → kasma olmaz)
       this.worldBuilder.bake();
       this.worldCollider = this.physics.add.collider(this.player, this.world.obstacles);
-      this.interaction.setTargets([...this.world.interactables, ...this.world.crates, ...this.world.residents]);
+      this.questState = this.world.quest ? 'available' : null;
+      this.hud.setQuest(null);
+      this._refreshTargets();
       this.levelSolved = false;
       this.levelWrongs = 0; // bu bölgedeki yanlış sayısı (ceza her yanlışta ağırlaşır)
       this.found = new Set();
@@ -727,31 +857,6 @@
       this.weatherFX.set(weather);
       this.audio.setClimate(location.climate, weather);
       this.audio.sfx('arrive');
-      if (this.preview3D) this._openPreviewView();
-    }
-
-    _openPreviewView() {
-      const fallback = () => {
-        this._closePreviewView();
-        this.hud.setRegion(this.locations.levelNumber, 'Öğrenme modu · ceza yok');
-        this.hud.toast('3D görünüm açılamadı. Bölgeyi 2D olarak keşfedebilirsin.', 'info');
-      };
-      try {
-        this.previewView = new GS.Region3DView(this, fallback);
-        this.previewView.mount(this.world);
-        this.cameras.main.setVisible(false);
-        this.hud.setRegion(this.locations.levelNumber, '3D prototip · ceza yok');
-      } catch (err) {
-        console.warn('GeoStrand 3D:', err);
-        fallback();
-      }
-    }
-
-    _closePreviewView() {
-      if (!this.previewView) return;
-      this.previewView.destroy();
-      this.previewView = null;
-      this.cameras.main?.setVisible(true);
     }
 
     /**
@@ -759,7 +864,7 @@
      * Sonrasında ipuçlarını oyuncu kendisi keşfeder. (RaceScene: hiç yok)
      */
     _arrowsFor(levelNumber) {
-      return this.learning || levelNumber <= this.cfg.GUIDE_ARROWS.untilLevel;
+      return !!this.weekly || this.learning || levelNumber <= this.cfg.GUIDE_ARROWS.untilLevel;
     }
 
     _updateObjective() {
@@ -841,13 +946,14 @@
     }
 
     _openPad() {
-      if (this.cinematic || this.survival.isDead || this.menu.isOpen || this.traveling) return;
+      if (this.cinematic || this.survival.isDead || this.menu.isOpen || this.traveling
+          || this.rescueFlight.isPlaying || GS.field.isOpen || this.shopReward) return;
       this.pad.open(null);
     }
 
     _openMenu() {
       if (this.cinematic || this.survival.isDead || this.pad.isOpen
-        || this.traveling || this.hud.celebrationOpen || this.shopReward) return;
+        || this.traveling || this.hud.celebrationOpen || this.shopReward || GS.field.isOpen) return;
       this.menu.setRoute(this.route);
       this.menu.open();
     }
@@ -865,7 +971,6 @@
         onSave: (appearance) => {
           this.hero = appearance;
           this.player.setAppearance(appearance);
-          this.previewView?.setAppearance(appearance);
           this.hud.setHero(appearance);
           this.hud.toast(`${appearance.name} hazır!`, 'success');
         },
@@ -903,7 +1008,8 @@
 
     /** Sahne kapanırken DOM dinleyicilerini temizle (restart'ta çift kayıt olmasın) */
     _teardown() {
-      this._closePreviewView();
+      GS.field.close();
+      this.rescueFlight.destroy();
       window.clearTimeout(this._travelTimer);
       if (this._travelSkipOff) this._travelSkipOff();
       if (this.coach) this.coach.destroy();

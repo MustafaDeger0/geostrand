@@ -142,3 +142,43 @@ test('migration keeps the existing balance, purchases and equipped shop pieces',
   assert.equal(shop.appearance(oldHero).jacket, '#2f6fd6');
   assert.equal(shop.appearance(oldHero).hatColor, '#d9a66c');
 });
+
+test('discoveries keep the best star count and accumulate field notes', async () => {
+  const storage = device();
+  const shop = new ExplorerShop(storage, null, ['canyon']);
+  await shop.rewardLocation('canyon', { stars: 3 });
+  const result = await shop.rewardLocation('canyon', { stars: 1, observations: ['sunstick'] });
+  assert.equal(result.coins, 0);
+  await shop.rewardLocation('canyon', { stars: 3, repeatable: true, observations: ['soil', 'unrecognized'] });
+  await shop.rewardLocation('canyon', { stars: 1, repeatable: true, observations: ['tree'] });
+  const journal = new ExplorerShop(storage).snapshot().discoveries;
+  assert.deepEqual(journal.canyon, { stars: 3, clues: ['tree', 'soil', 'sunstick'] });
+});
+
+test('weekly stages persist across sessions and award the completion coins once', async () => {
+  const { WeeklyExpedition } = require('../js/logic/WeeklyExpedition');
+  const { Daily } = require('../js/logic/Daily');
+  const { LOCATIONS } = require('../js/data/locations');
+  const keys = LOCATIONS.map(({ id }) => id);
+  for (const date of ['2026-11-29', '2026-12-02', '2026-12-07']) {
+    const route = WeeklyExpedition.plan(date, Daily.hash, LOCATIONS);
+    assert.equal(new Date(route.key + 'T12:00:00Z').getUTCDay(), 1);
+    assert.equal(new Set(route.steps.map(({ location }) => location.id)).size, 3);
+  }
+  const plan = WeeklyExpedition.plan('2026-12-02', Daily.hash, LOCATIONS);
+  assert.deepEqual(plan, WeeklyExpedition.plan('2026-12-06', Daily.hash, LOCATIONS));
+  const [a, b, c] = plan.steps.map(({ location }) => location.id);
+  const storage = device();
+  const shop = new ExplorerShop(storage, null, keys);
+  const commit = (wallet, stage, id, stars) => wallet.recordWeekly(plan, stage, id, stars, ['sunstick']);
+  assert.equal((await commit(shop, 1, b, 3)).ok, false);
+  assert.equal((await commit(shop, 0, a, 1)).coins, 5);
+  const reopen = new ExplorerShop(storage, null, keys);
+  assert.deepEqual(reopen.snapshot().weekly.stars, [1]);
+  assert.equal((await commit(reopen, 1, b, 2)).coins, 10);
+  assert.equal((await commit(reopen, 2, c, 3)).coins, 60);
+  assert.equal((await commit(shop, 2, c, 3)).ok, false);
+  assert.equal(shop.snapshot().coins, 105);
+  assert.deepEqual(shop.snapshot().weekly.stars, [1, 2, 3]);
+  assert.deepEqual(shop.snapshot().discoveries[c], { stars: 3, clues: ['sunstick'] });
+});

@@ -17,7 +17,7 @@
 (function (GS) {
   'use strict';
 
-  const ICONS = { tree: '🌳', soil: '🟫', sunstick: '📏', altimeter: '📡', fauna: '🐾' };
+  const ICONS = { tree: '🌳', soil: '🟫', sunstick: '📏', altimeter: '📡', fauna: '🐾', station: '📡' };
   const MARGIN = 48;          // kenardan uzaklık (px)
   const TOP_RESERVED = 110;   // üst panellerin altında kalsın
   const BOTTOM_RESERVED = 96; // alt çubukların üstünde kalsın
@@ -40,16 +40,15 @@
      * @param {object[]} targets interactables
      * @param {boolean} visible Pad/menü açıkken gizle
      */
-    update(cam, targets, visible, preview) {
+    update(cam, targets, visible) {
       const w = cam.width;
       const h = cam.height;
       const view = cam.worldView;
 
       targets.forEach((obj) => {
         let el = this.items.get(obj);
-        const point = preview?.projectTarget(obj);
-        const sx = point?.x ?? (obj.x - view.x) * cam.zoom;
-        const sy = point?.y ?? (obj.y - view.y) * cam.zoom;
+        const sx = (obj.x - view.x) * cam.zoom;
+        const sy = (obj.y - view.y) * cam.zoom;
         const onScreen = sx > 0 && sx < w && sy > 0 && sy < h;
 
         if (!visible || obj.inspected || onScreen || !obj.active) {
@@ -58,7 +57,7 @@
         }
         if (!el) {
           el = this.doc.createElement('div');
-          el.className = 'indicator';
+          el.className = obj.type === 'station' ? 'indicator station-indicator' : 'indicator';
           el.innerHTML = `${ICONS[obj.type] || '?'}<i></i>`;
           this.root.appendChild(el);
           this.items.set(obj, el);
