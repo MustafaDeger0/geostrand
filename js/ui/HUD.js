@@ -138,8 +138,11 @@
         if (stopped) return;
         const height = body.classList.contains('race-mode') && race ? race.getBoundingClientRect().height : 0;
         write(this.el.root, '--race-head-height', Math.ceil(height) + 'px');
-        write(body, '--hud-top-end', Math.ceil(top.getBoundingClientRect().bottom) + 'px');
-        write(body, '--hud-bottom-start', Math.floor(bottom.getBoundingClientRect().top) + 'px');
+        const topEnd = Math.ceil(top.getBoundingClientRect().bottom);
+        const bottomStart = Math.floor(bottom.getBoundingClientRect().top);
+        this.indicatorBounds = { top: topEnd, bottom: bottomStart };
+        write(body, '--hud-top-end', topEnd + 'px');
+        write(body, '--hud-bottom-start', bottomStart + 'px');
       };
       const schedule = () => {
         if (!stopped && frame === null) frame = win.requestAnimationFrame(measure);
