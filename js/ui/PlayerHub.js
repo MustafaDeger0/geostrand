@@ -54,7 +54,6 @@
           <div id="hub-dialogue" class="hub-section">
             <div class="hub-identity"><canvas id="hub-resident" width="96" height="128" aria-hidden="true"></canvas><h3 id="hub-resident-name"></h3></div>
             <p id="hub-speech"></p><p class="hub-tip" id="hub-tip"></p>
-            <p class="hub-note">Bölge sakinlerinin gözlemlerini, topladığın ipuçlarıyla birlikte değerlendir.</p>
             <div id="hub-quest" class="hub-quest" hidden>
               <h3 id="hub-quest-title"></h3><p id="hub-quest-text"></p>
               <button type="button" class="btn-signal" id="hub-quest-accept">Görevi kabul et</button>
@@ -158,6 +157,7 @@
         if (quest) {
           this.$('hub-quest-title').textContent = quest.title;
           this.$('hub-quest-text').textContent = quest.text;
+          this.$('hub-quest-accept').textContent = quest.action || 'Görevi al';
           this.$('hub-quest-accept').hidden = !onAccept;
         }
       }

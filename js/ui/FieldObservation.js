@@ -47,18 +47,20 @@
       this.save.disabled = true;
       this.title.textContent = {
         tree: 'Bitkiyi incele', soil: 'Toprak örneği al', sunstick: 'Gölgeyi ölç',
-        altimeter: 'Yükseltiyi ölç', fauna: 'Hayvan izlerini takip et',
+        altimeter: 'Yükseltiyi ölç', fauna: 'Hayvan izlerini takip et', station: target.clue?.title,
       }[target.type];
       if (target.type === 'sunstick') this._shadow(target.clue.shadow);
       if (target.type === 'soil') this._soil(target.clue, location.soilColor);
       if (target.type === 'tree') this._plant(location.treeStyle);
       if (target.type === 'altimeter') this._altimeter(target.clue, location.landform);
       if (target.type === 'fauna') this._fauna(target.clue, location.elevation);
+      if (target.type === 'station') this._station(target.clue);
+      this.save.textContent = target.type === 'station' ? 'Kaydı al' : 'Pad’e kaydet';
       this.root.showModal();
     }
 
     close(saved = false) {
-      if (!this.isOpen) return;
+      if (!this.isOpen || (saved && this.save.disabled)) return;
       const finish = this.onSave, restore = this.onClose;
       this.onSave = this.onClose = null;
       this.root.close();
@@ -193,6 +195,33 @@
       };
       input.addEventListener('input', sync);
       sync();
+    }
+
+    _station(task) {
+      this.body.innerHTML = `
+        <div class="field-station">
+          <button type="button" class="btn-ghost">① Sensörü aç</button>
+          <button type="button" class="btn-ghost" disabled></button>
+        </div>
+        <p class="field-measure aligned" role="status"></p>`;
+      const [power, measure] = this.body.querySelectorAll('button');
+      const status = this.body.querySelector('[role="status"]');
+      measure.textContent = '② ' + task.reading;
+      power.addEventListener('click', () => {
+        power.dataset.done = '';
+        power.textContent = '✓ Sensör açık';
+        power.disabled = true;
+        measure.disabled = false;
+        measure.focus();
+      });
+      measure.addEventListener('click', () => {
+        measure.dataset.done = '';
+        measure.textContent = '✓ Ölçüm hazır';
+        measure.disabled = true;
+        status.textContent = task.icon + ' Kayıt hazır';
+        this.save.disabled = false;
+        this.save.focus();
+      });
     }
 
     _fauna(clue, elevation) {
