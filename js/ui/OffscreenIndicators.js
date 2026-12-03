@@ -17,7 +17,7 @@
 (function (GS) {
   'use strict';
 
-  const ICONS = { tree: '🌳', soil: '🟫', sunstick: '📏', altimeter: '📡', fauna: '🐾', station: '📡' };
+  const ICONS = { tree: '🌳', soil: '🟫', sunstick: '📏', altimeter: '📡', fauna: '🐾', station: '📡', npc: '↩' };
   const MARGIN = 48;          // kenardan uzaklık (px)
   const TOP_RESERVED = 110;   // üst panellerin altında kalsın
   const BOTTOM_RESERVED = 96; // alt çubukların üstünde kalsın
@@ -40,7 +40,7 @@
      * @param {object[]} targets interactables
      * @param {boolean} visible Pad/menü açıkken gizle
      */
-    update(cam, targets, visible, bounds) {
+    update(cam, targets, visible, bounds, quest = false) {
       const w = cam.width;
       const h = cam.height;
       const cx = w / 2, cy = h / 2;
@@ -60,7 +60,7 @@
         }
         if (!el) {
           el = this.doc.createElement('div');
-          el.className = obj.type === 'station' ? 'indicator station-indicator' : 'indicator';
+          el.className = quest ? 'indicator station-indicator' : 'indicator';
           el.innerHTML = `${ICONS[obj.type] || '?'}<i></i>`;
           this.root.appendChild(el);
           this.items.set(obj, el);
