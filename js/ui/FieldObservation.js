@@ -6,6 +6,16 @@
     broadleaf: 'Geniş yaprak', acacia: 'Küçük yapraklar', palm: 'Dilimli palmiye yaprağı',
     cactus: 'Dikenli gövde', olive: 'Uzun, dar yaprak', shrub: 'Alçak bitki örtüsü', conifer: 'İğne yaprak',
   };
+  const TRACKS = [
+    { icon: '🐾', label: 'Pençe izi' },
+    { icon: '⋔', label: 'Üç parmaklı iz' },
+    { icon: '◕◕', label: 'Çift toynak izi' },
+  ];
+  const TERRAIN_PROFILES = {
+    OVA: '0 80%, 22% 76%, 44% 80%, 69% 75%, 100% 77%',
+    PLATO: '0 84%, 23% 32%, 59% 33%, 68% 69%, 79% 34%, 100% 36%',
+    DAG: '0 88%, 16% 64%, 33% 17%, 53% 65%, 73% 27%, 100% 77%',
+  };
   const format = (metres) => metres.toFixed(2).replace('.', ',') + ' m';
 
   function matchesShadow(reading, length) {
@@ -35,10 +45,15 @@
       this.onClose = onClose;
       this.body.replaceChildren();
       this.save.disabled = true;
-      this.title.textContent = { tree: 'Bitkiyi incele', soil: 'Toprak örneği al', sunstick: 'Gölgeyi ölç' }[target.type];
+      this.title.textContent = {
+        tree: 'Bitkiyi incele', soil: 'Toprak örneği al', sunstick: 'Gölgeyi ölç',
+        altimeter: 'Yükseltiyi ölç', fauna: 'Hayvan izlerini takip et',
+      }[target.type];
       if (target.type === 'sunstick') this._shadow(target.clue.shadow);
       if (target.type === 'soil') this._soil(target.clue, location.soilColor);
       if (target.type === 'tree') this._plant(location.treeStyle);
+      if (target.type === 'altimeter') this._altimeter(target.clue, location.landform);
+      if (target.type === 'fauna') this._fauna(target.clue, location.elevation);
       this.root.showModal();
     }
 
@@ -55,7 +70,7 @@
       const north = shadow.direction === 'N';
       const ticks = shadow.length > 3 ? 5 : shadow.length > 1.7 ? 3 : shadow.length > 0.85 ? 2 : 1;
       this.body.innerHTML = `
-        <p>Cetvelin işaretçisini koyu gölgenin ucuna getir. Uç, kuzey veya güney yönünü de gösterir.</p>
+        <p>Cetvelin işaretçisini koyu gölgenin ucuna getir. Yönü yarım küreyi, uzunluğu enlemi tahmin etmene yardım eder.</p>
         <div class="field-compass"><span>Kuzey</span><span>Güney</span></div>
         <div class="field-ruler" dir="${north ? 'rtl' : 'ltr'}">
           <span class="field-axis" aria-hidden="true"></span><span class="field-shadow" aria-hidden="true"></span>
@@ -144,6 +159,70 @@
           inspected += 1;
           const ready = inspected === marks.length;
           status.textContent = ready ? LEAVES[specimen] : `İncelenen nokta ${inspected}/${marks.length}`;
+          status.classList.toggle('aligned', ready);
+          this.save.disabled = !ready;
+        });
+      });
+    }
+    _altimeter(clue, landform) {
+      const center = 32 + (clue.elevation % 37);
+      this.body.innerHTML = `
+        <p>Yükselti ölçerin işaretçisini yeşil banda getir. Ardından arazi kesitine ve ölçülen yüksekliğe birlikte bak.</p>
+        <div class="field-terrain" aria-hidden="true"></div>
+        <label class="field-calibration">
+          <span>Yükselti ölçer ayarı</span>
+          <input type="range" min="0" max="100" step="1" value="0">
+        </label>
+        <p class="field-measure" role="status"></p>`;
+      const terrain = this.body.querySelector('.field-terrain');
+      terrain.style.setProperty('--terrain', TERRAIN_PROFILES[landform] || TERRAIN_PROFILES.OVA);
+      const calibration = this.body.querySelector('.field-calibration');
+      const input = calibration.querySelector('input');
+      const status = this.body.querySelector('[role="status"]');
+      calibration.style.setProperty('--band-start', (center - 7) + '%');
+      calibration.style.setProperty('--band-end', (center + 7) + '%');
+      const sync = () => {
+        const difference = Number(input.value) - center;
+        const ready = Math.abs(difference) <= 7;
+        const signal = ready ? 'Ölçüm alındı' : (difference < 0 ? 'Ayarı artır' : 'Ayarı azalt');
+        const message = ready ? clue.tags.join(' · ') : signal;
+        if (status.textContent !== message) status.textContent = message;
+        input.setAttribute('aria-valuetext', signal);
+        status.classList.toggle('aligned', ready);
+        this.save.disabled = !ready;
+      };
+      input.addEventListener('input', sync);
+      sync();
+    }
+
+    _fauna(clue, elevation) {
+      const target = elevation % TRACKS.length;
+      // Aynı izden üç tane, diğer şekillerden toplam üç tane.
+      const path = [0, 1, 0, 2, 1, 0];
+      const offset = elevation % path.length;
+      const trail = path.map((_, i) => (path[(i + offset) % path.length] + target) % TRACKS.length);
+      this.body.innerHTML = `
+        <p>Örnekle aynı şekle sahip üç izi bul. İzleri tamamlayınca çevrede görülen hayvanlar ortaya çıkar.</p>
+        <p class="field-track-reference"><span>Aranan iz</span> <span class="field-track-icon" aria-hidden="true">${TRACKS[target].icon}</span> ${TRACKS[target].label}</p>
+        <div class="field-trail" role="group" aria-label="Hayvan izleri">
+          ${trail.map((track, i) => `<button type="button" aria-label="${i + 1}. iz, ${TRACKS[track].label}"><span class="field-track-icon" aria-hidden="true">${TRACKS[track].icon}</span></button>`).join('')}
+        </div>
+        <p class="field-measure" role="status">Takip edilen iz 0/3</p>`;
+      const status = this.body.querySelector('[role="status"]');
+      const buttons = this.body.querySelectorAll('.field-trail button');
+      let found = 0;
+      buttons.forEach((button, index) => {
+        button.addEventListener('click', () => {
+          if (found === 3 || button.hasAttribute('aria-disabled')) return;
+          if (trail[index] !== target) {
+            status.textContent = `Bu iz farklı. Takip edilen iz ${found}/3`;
+            return;
+          }
+          button.classList.add('tracked');
+          button.setAttribute('aria-disabled', 'true');
+          found += 1;
+          const ready = found === 3;
+          status.textContent = ready ? clue.tags.join(' · ') : `Takip edilen iz ${found}/3`;
           status.classList.toggle('aligned', ready);
           this.save.disabled = !ready;
         });
