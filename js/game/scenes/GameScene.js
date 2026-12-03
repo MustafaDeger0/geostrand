@@ -170,7 +170,7 @@
           this.pad.addNote(obj.clue);
           this.pad.open(obj.clue);
         };
-        if (this.scene.key === 'GameScene' && !obj.inspected && ['sunstick', 'soil', 'tree'].includes(obj.type)
+        if (this.scene.key === 'GameScene' && !obj.inspected && ['sunstick', 'soil', 'tree', 'altimeter', 'fauna'].includes(obj.type)
             && GS.field.root.showModal) {
           this.touch.cancelMove();
           this._setGameKeyboard(false);
