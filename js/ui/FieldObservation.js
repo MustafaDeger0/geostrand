@@ -6,7 +6,6 @@
     broadleaf: 'Geniş yaprak', acacia: 'Küçük yapraklar', palm: 'Dilimli palmiye yaprağı',
     cactus: 'Dikenli gövde', olive: 'Uzun, dar yaprak', shrub: 'Alçak bitki örtüsü', conifer: 'İğne yaprak',
   };
-  const OPTIONS = Object.keys(LEAVES);
   const format = (metres) => metres.toFixed(2).replace('.', ',') + ' m';
 
   function matchesShadow(reading, length) {
@@ -83,46 +82,72 @@
 
     _soil(clue, color) {
       this.body.innerHTML = `
-        <p>Yüzeyden küçük bir örnek alıp rengini ve dokusunu karşılaştır.</p>
-        <div class="field-soil" aria-hidden="true"></div>
-        <button type="button" class="btn-ghost field-sample">Örneği al</button>
-        <p class="field-measure" role="status"></p>`;
-      this.body.querySelector('.field-soil').style.backgroundColor = '#' + color.toString(16).padStart(6, '0');
-      const button = this.body.querySelector('button');
-      button.addEventListener('click', () => {
-        this.body.querySelector('[role="status"]').textContent = clue.tags.join(' · ');
-        this.body.querySelector('.field-soil').classList.add('collected');
-        button.hidden = true;
-        this.save.disabled = false;
-        this.save.focus();
+        <p>Fırçayı toprağın üzerinde gezdir veya keseklere dokun. Yüzey açıldıkça örneğin dokusu ortaya çıkar.</p>
+        <div class="field-soil" role="group" aria-label="Toprak numunesi">
+          ${Array.from({ length: 6 }, (_, i) =>
+            `<button type="button" class="field-clod" aria-label="${i + 1}. keseği temizle"><span aria-hidden="true"></span></button>`
+          ).join('')}
+        </div>
+        <p class="field-measure" role="status">Temizlenen alan 0/6</p>`;
+      const tray = this.body.querySelector('.field-soil');
+      const status = this.body.querySelector('[role="status"]');
+      tray.style.setProperty('--soil-color', '#' + color.toString(16).padStart(6, '0'));
+      const total = tray.children.length;
+      let cleared = 0;
+      const sweep = (target) => {
+        const cell = target?.closest('.field-clod');
+        if (!cell || !tray.contains(cell) || cell.classList.contains('cleared')) return;
+        cell.classList.add('cleared');
+        cell.setAttribute('aria-disabled', 'true');
+        cleared += 1;
+        const ready = cleared === total;
+        status.textContent = ready ? clue.tags.join(' · ') : `Temizlenen alan ${cleared}/${total}`;
+        status.classList.toggle('aligned', ready);
+        this.save.disabled = !ready;
+      };
+      tray.addEventListener('click', (event) => sweep(event.target));
+      tray.addEventListener('pointerdown', (event) => {
+        if (event.button === 0) sweep(event.target);
+      });
+      tray.addEventListener('pointermove', (event) => {
+        if (event.buttons & 1) sweep(tray.ownerDocument.elementFromPoint(event.clientX, event.clientY));
       });
     }
 
     _plant(style) {
-      const index = OPTIONS.indexOf(style);
-      const choices = [OPTIONS[(index + 2) % OPTIONS.length], style, OPTIONS[(index + 4) % OPTIONS.length]];
-      choices.push(...choices.splice(0, index % choices.length));
+      const specimen = Object.hasOwn(LEAVES, style) ? style : 'broadleaf';
       this.body.innerHTML = `
-        <p>Örneğin biçimine bak ve gördüğün özelliği seç.</p>
-        <div class="field-leaf-sample"><span class="field-leaf ${style}" role="img" aria-label="${LEAVES[style]}"></span></div>
-        <div class="field-choices" role="group" aria-label="Bitki özellikleri"></div>
-        <p class="field-measure" role="status"></p>`;
-      const group = this.body.querySelector('.field-choices');
+        <p>Büyüteci örneğin üç noktasına tut. İnceleme tamamlanınca bitkinin özelliği ortaya çıkar.</p>
+        <div class="field-leaf-sample" role="group" aria-label="Bitki örneği">
+          <span class="field-leaf ${specimen}" aria-hidden="true"></span>
+          <span class="field-lens" hidden aria-hidden="true">
+            <span class="field-leaf ${specimen}"></span>
+          </span>
+          ${Array.from({ length: 3 }, (_, i) =>
+            `<button type="button" class="field-mark" aria-label="${i + 1}. noktayı büyüt"><span aria-hidden="true">${i + 1}</span></button>`
+          ).join('')}
+        </div>
+        <p class="field-measure" role="status">İncelenen nokta 0/3</p>`;
+      const sample = this.body.querySelector('.field-leaf-sample');
+      const marks = sample.querySelectorAll('.field-mark');
+      const lens = sample.querySelector('.field-lens');
       const status = this.body.querySelector('[role="status"]');
-      for (const option of choices) {
-        const button = this.body.ownerDocument.createElement('button');
-        button.type = 'button';
-        button.className = 'btn-ghost';
-        button.textContent = LEAVES[option];
-        button.setAttribute('aria-pressed', 'false');
-        button.addEventListener('click', () => {
-          const match = option === style;
-          for (const other of group.children) other.setAttribute('aria-pressed', String(other === button));
-          status.textContent = match ? 'Gözlem hazır.' : 'Örneğin biçimine bir daha bak.';
-          this.save.disabled = !match;
+      let inspected = 0;
+      marks.forEach((mark, index) => {
+        mark.addEventListener('click', () => {
+          sample.dataset.point = String(index + 1);
+          lens.hidden = false;
+          if (mark.classList.contains('inspected')) return;
+          mark.classList.add('inspected');
+          mark.firstElementChild.textContent = '✓';
+          mark.setAttribute('aria-label', `${index + 1}. nokta incelendi, yeniden büyüt`);
+          inspected += 1;
+          const ready = inspected === marks.length;
+          status.textContent = ready ? LEAVES[specimen] : `İncelenen nokta ${inspected}/${marks.length}`;
+          status.classList.toggle('aligned', ready);
+          this.save.disabled = !ready;
         });
-        group.appendChild(button);
-      }
+      });
     }
   }
 
