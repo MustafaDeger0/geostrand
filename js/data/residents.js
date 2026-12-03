@@ -2,54 +2,33 @@
 (function (root) {
   'use strict';
   const LINES = {
-    EKVATORAL: [
-      'Çamaşırlarımız bu nemde bir türlü kurumuyor. Neredeyse her gün yağmur yağıyor; evin çevresindeki su kanallarını açık tutmaya çalışıyoruz.',
-      'Sık ağaçların arasında yol açmak zor. Yağmur toprağı sürüklemesin diye ağaçları kesmek yerine patikaları onarıyoruz.',
-    ],
-    COL: [
-      'Öğle sıcağında dışarıda çalışmak çok zor. Suyumuzu dikkatli kullanıp işlerimizi sabahın serinliğinde bitiriyoruz.',
-      'Rüzgâr kumları kapının önüne yığıyor. Gündüz çok sıcak olsa da gece için kalın giysimi hep hazır tutuyorum.',
-    ],
-    AKDENIZ: [
-      'Yazın yağmur azalınca bahçemiz susuz kalıyor. Suyu boşa harcamamak için akşamları sulama yapıyoruz.',
-      'Kuruyan otlar yüzünden yaz aylarında yangından korkuyoruz. Kış yağmurları gelince biraz rahatlıyoruz.',
-    ],
-    MUSON: [
-      'Yağışlı mevsimde yollarımız su altında kalabiliyor. Evimizin önündeki drenajı sürekli temizlememiz gerekiyor.',
-      'Yağmurlar birden bastırınca tarlaya ulaşmak zorlaşıyor. Ürünleri ve eşyalarımızı kuru, yüksek bir yerde saklıyoruz.',
-    ],
-    SERT_KARASAL: [
-      'Kışın uzun süren donlar yollarımızı kapatıyor. Soğuk başlamadan yakacak ve yiyecek biriktirmemiz gerekiyor.',
-      'Yazla kış arasındaki sıcaklık farkı bizi zorluyor. Ekim zamanını kaçırmamak için havayı dikkatle izliyoruz.',
-    ],
-    TUNDRA: [
-      'Toprağın uzun süre donmuş kalması bahçe kurmayı zorlaştırıyor. Kısa sıcak dönemi iyi değerlendirmek zorundayız.',
-      'Soğuk rüzgâr yüzünden dışarıda uzun kalamıyoruz. Ağaç yetiştirmek de kolay değil; yakacak bulmak zor oluyor.',
-    ],
+    EKVATORAL: ['Yağmur neredeyse her gün yağıyor.', 'Yağmur patikaları aşındırıyor.'],
+    COL: ['Öğle sıcağında çalışmak zor.', 'Rüzgâr kumu kapıya yığıyor.'],
+    AKDENIZ: ['Yazın bahçemiz susuz kalıyor.', 'Yazın kuru otlar kolay tutuşuyor.'],
+    MUSON: ['Yağışlı mevsimde yolları su basıyor.', 'Yağmur bastırınca tarlaya ulaşamıyoruz.'],
+    SERT_KARASAL: ['Don başlayınca yollar kapanıyor.', 'Yazla kışın sıcaklık farkı büyük.'],
+    TUNDRA: ['Toprak aylarca donmuş kalıyor.', 'Soğuk rüzgâr dışarıda çalışmayı zorlaştırıyor.'],
   };
   function dialogue(location, index = 0) {
-    const lines = LINES[location.climate] || ['Buradaki hava ve arazi günlük işlerimizi etkiliyor. Çevredeki bitkileri ve toprağı gözlemlemek sana yardımcı olabilir.'];
-    const terrain = location.landform === 'PLATO'
-      ? 'Kanyonun karşısına geçerken geçidi kullanıyoruz; kenarlar tehlikeli.'
-      : location.landform === 'OVA'
-        ? 'Karşı kıyıya geçmek için köprüyü kullan. Gideceğin yere dokununca kâşif yolu bulur.'
-        : 'Engebeli yerlerde açık patikalardan yürümek daha güvenli.';
+    const lines = LINES[location.climate] || ['Hava işimizi zorlaştırıyor.'];
+    const terrain = location.landform === 'PLATO' ? 'Kanyon geçidini kullan.'
+      : location.landform === 'OVA' ? 'Köprü karşı kıyıya çıkar.' : 'Açık patikalardan yürü.';
     return { name: index ? 'Deniz' : 'Ada', text: lines[index % lines.length], tip: terrain };
   }
+
   const SURVEYS = {
-    EKVATORAL: ['Yağmur ölçümü', 'Yağmur bastırmadan ölçüm istasyonunu kontrol eder misin?', 'water'],
-    COL: ['Kuru zemin', 'Rüzgâr ölçüm yerini kumla kapatmadan önce istasyona uğrar mısın?', 'water'],
-    AKDENIZ: ['Sulama kaydı', 'Akşam sulamasını ayarlamak için istasyondaki zemin kaydına bakar mısın?', 'water'],
-    MUSON: ['Su seviyesi', 'Yağmur bastırmadan istasyondaki su seviyesi kaydını kontrol eder misin?', 'water'],
-    SERT_KARASAL: ['Don ölçümü', 'Toprak daha da soğumadan istasyondaki don gözlemine bakar mısın?', 'heat'],
-    TUNDRA: ['Donmuş zemin', 'Rüzgâr kuvvetlenmeden istasyondaki toprak kaydına bakar mısın?', 'heat'],
+    EKVATORAL: { title: 'Yağmur ölçümü', icon: '🌧️', reading: 'Yağmuru ölç', item: 'water' },
+    COL: { title: 'Kuru zemin', icon: '☀️', reading: 'Nemi ölç', item: 'water' },
+    AKDENIZ: { title: 'Sulama kaydı', icon: '💧', reading: 'Nemi ölç', item: 'water' },
+    MUSON: { title: 'Su seviyesi', icon: '🌊', reading: 'Suyu ölç', item: 'water' },
+    SERT_KARASAL: { title: 'Don ölçümü', icon: '🌡️', reading: 'Isıyı ölç', item: 'heat' },
+    TUNDRA: { title: 'Donmuş zemin', icon: '❄️', reading: 'Isıyı ölç', item: 'heat' },
   };
 
   function survey(location, crossing) {
-    const [title, request, item] = SURVEYS[location.climate];
-    const way = crossing === 'river' ? 'İstasyon karşı kıyıda. Köprüden geç.'
-      : crossing === 'canyon' ? 'İstasyon karşı yamaçta. Geçidi kullan.' : 'İstasyonun yönünü mavi işaret gösterir.';
-    return { title, request: request + ' ' + way, item, clue: location.clues.soil.text };
+    const route = crossing === 'river' ? 'Köprüyü kullan.'
+      : crossing === 'canyon' ? 'Kanyon geçidini kullan.' : 'Mavi işareti izle.';
+    return { ...SURVEYS[location.climate], route };
   }
 
   root.Residents = { dialogue, survey };
