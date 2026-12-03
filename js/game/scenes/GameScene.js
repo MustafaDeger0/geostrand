@@ -159,7 +159,7 @@
           return;
         }
         if (obj.type === 'station') {
-          this._completeFieldQuest();
+          this._inspectStation();
           return;
         }
         const inspect = () => {
@@ -172,9 +172,7 @@
         };
         if (this.scene.key === 'GameScene' && !obj.inspected && ['sunstick', 'soil', 'tree', 'altimeter', 'fauna'].includes(obj.type)
             && GS.field.root.showModal) {
-          this.touch.cancelMove();
-          this._setGameKeyboard(false);
-          GS.field.open(obj, this.world.location, { onSave: inspect, onClose: () => this._setGameKeyboard(true) });
+          this._openFieldObservation(obj, inspect);
         } else inspect();
       });
 
@@ -239,20 +237,35 @@
       });
     }
 
+    _openFieldObservation(target, onSave) {
+      this.touch.cancelMove();
+      this._setGameKeyboard(false);
+      GS.field.open(target, this.world.location, { onSave, onClose: () => this._setGameKeyboard(true) });
+    }
+
     _speakResident(obj) {
       const task = this.world.quest;
       const ownTask = task?.host === obj && !this.levelSolved;
       const state = this.questState;
       const quest = ownTask ? {
         title: task.title,
-        text: ({ active: 'İstasyonu mavi işaretten bulabilirsin.', done: 'Teşekkürler, ölçüm kaydını aldım.',
-          expired: 'Bu sefer ölçüm yetişmedi.' })[state] || task.request + ' 50 saniyen var.',
+        text: ({
+          available: `İstasyona git. ${task.route} · 50 sn`,
+          active: 'Mavi işareti izle.',
+          returning: 'Kayıt hazır.',
+          done: 'Teşekkürler!',
+          expired: 'Süre doldu.',
+        })[state],
+        action: state === 'returning' ? 'Kaydı teslim et' : state === 'expired' ? 'Tekrar dene' : 'Görevi al',
       } : null;
+      const canStart = state === 'available' || state === 'expired';
+      const accept = state === 'returning' ? () => this._completeFieldQuest()
+        : canStart ? () => this._acceptFieldQuest() : null;
       this._setGameKeyboard(false);
       this.touch.cancelMove();
       GS.hub.open('dialogue', {
         resident: obj.resident, appearance: obj.appearance, quest,
-        onAccept: ownTask && state === 'available' ? () => this._acceptFieldQuest() : null,
+        onAccept: ownTask ? accept : null,
         onClose: () => this._setGameKeyboard(true),
       });
     }
@@ -267,41 +280,58 @@
 
     _acceptFieldQuest() {
       const task = this.world.quest;
-      if (!task || this.questState !== 'available') return;
+      if (!task || this.levelSolved || !['available', 'expired'].includes(this.questState)) return;
       this.questState = 'active';
       this.questDeadline = this.elapsed + 50;
       task.station.setVisible(true);
       task.station.marker.setVisible(true);
       this._refreshTargets();
       this._updateFieldQuest();
-      this.hud.toast(task.request, 'info');
     }
 
     _updateFieldQuest() {
       if (this.questState !== 'active') return;
       const left = Math.ceil(this.questDeadline - this.elapsed);
       if (left > 0) {
-        this.hud.setQuest(this.world.quest.title, left);
+        this.hud.setQuest('1/2 · İstasyona git', left);
         return;
       }
-      this.questState = 'expired';
-      this.world.quest.station.marker.setVisible(false);
+      this._endFieldQuest('expired');
+      this.hud.toast('Süre doldu. Ada’dan tekrar al.', 'info');
+    }
+
+    _inspectStation() {
+      if (this.questState !== 'active') return;
+      const task = this.world.quest;
+      const record = () => {
+        if (this.questState !== 'active') return;
+        this.questState = 'returning';
+        task.station.marker.setVisible(false);
+        task.host.marker.setText('↩');
+        this._refreshTargets();
+        this.hud.setQuest('2/2 · Kaydı teslim et');
+        this.audio.sfx('interact');
+      };
+      if (GS.field.root.showModal) this._openFieldObservation({ type: 'station', clue: task }, record);
+      else record();
+    }
+
+    _endFieldQuest(state) {
+      const { station, host } = this.world.quest;
+      this.questState = state;
+      station.setVisible(false);
+      station.marker.setVisible(false);
+      host.marker.setText('…');
       this._refreshTargets();
       this.hud.setQuest(null);
-      this.hud.toast('İstasyon görevinin süresi doldu. Keşfe devam edebilirsin.', 'info');
     }
 
     _completeFieldQuest() {
-      if (this.questState !== 'active') return;
+      if (this.questState !== 'returning' || this.levelSolved) return;
       const task = this.world.quest;
-      this.questState = 'done';
-      task.station.markInspected();
-      this._refreshTargets();
-      this.hud.setQuest(null);
+      this._endFieldQuest('done');
       this.inventory.add(task.item);
       const item = this.cfg.INVENTORY.items[task.item];
-      this.hud.toast('İstasyon kaydı: ' + task.clue, 'success');
-      this.hud.toast(item.icon + ' ' + item.label + ' çantana eklendi.', 'success');
       this.audio.sfx('loot');
       const soil = this.world.interactables.find((target) => target.type === 'soil');
       if (soil && !soil.inspected) {
@@ -309,7 +339,8 @@
         this.found.add(soil.type);
         this.pad.addNote(soil.clue);
         this._updateObjective();
-      }
+        this.hud.toast(`${item.icon} +1 ${item.label} · Toprak ipucu`, 'success');
+      } else this.hud.toast(`${item.icon} +1 ${item.label}`, 'success');
     }
 
     _bindKeys() {
@@ -359,8 +390,11 @@
       this.hud.render(this._hudView());
       const bounds = this.hud.indicatorBounds;
       this.indicators.update(this.cameras.main, this.world.interactables, !blocked && this.showArrows, bounds);
-      if (this.world.quest) this.indicators.update(this.cameras.main, [this.world.quest.station],
-        !blocked && this.questState === 'active', bounds);
+      if (this.world.quest) {
+        const { host, station } = this.world.quest;
+        this.indicators.update(this.cameras.main, [station], !blocked && this.questState === 'active', bounds, true);
+        this.indicators.update(this.cameras.main, [host], !blocked && this.questState === 'returning', bounds, true);
+      }
 
       // 5) Ses: ortam karışımı + ayak sesleri (müzik kendi zamanlayıcısıyla çalar)
       this.audio.update(dt, {
@@ -410,7 +444,7 @@
       if (this.levelSolved || this.survival.isDead || this._sending) return;
       if (this.weekly && !this.found.has('sunstick')) {
         this.hud.toast('Haftalık rota için önce güneş çubuğunun gölgesini ölç.', 'info');
-        this.pad.showMessage('Koordinatı göndermeden önce güneş çubuğunun gölgesini ölç.');
+        this.pad.showMessage('Önce gölgeyi ölç.');
         return;
       }
 
@@ -453,12 +487,7 @@
     _rewardCorrect(result, authoritative) {
       const { bonusAmount, autoApply } = this.cfg.REWARD;
       this.levelSolved = true;
-      if (this.questState === 'active') {
-        this.questState = 'expired';
-        this.world.quest.station.marker.setVisible(false);
-        this._refreshTargets();
-        this.hud.setQuest(null);
-      }
+      if (this.questState === 'active' || this.questState === 'returning') this._endFieldQuest('expired');
       this.locations.markEscaped();
       this.survival.clearPenalty();
       let scored = this.score.finishLevel(this.locations.levelNumber, this.tier.index);
@@ -514,10 +543,8 @@
       this.pad.showResult(result, {
         name: loc.name,
         badges,
-        summary: climate.summary,
         stars: scored.stars,
         points: scored.points,
-        fast: scored.fast,
         nextLabel,
       });
       const status = this.pad.el.result.querySelector('.shop-quest-reward');
@@ -571,20 +598,18 @@
       this.wrongsTotal += 1;
       if (this.learning) {
         this.score.recordWrong();
-        this.pad.showResult(result, null, { text: 'Öğrenme modu: ceza yok. İpuçlarını karşılaştırıp yeniden dene.' });
+        this.pad.showResult(result, null, { text: 'Ceza yok' });
         this.audio.sfx('wrong');
         return;
       }
       const pen = GS.Progression.wrongPenalty(W, this.levelWrongs, level);
-      const next = GS.Progression.wrongPenalty(W, this.levelWrongs + 1, level);
       this.survival.drain('hydration', pen.drain);
       this.survival.drain('bodyTemp', pen.drain);
       this.survival.startPenalty(pen.duration, pen.multiplier);
       this.score.recordWrong();
       this.pad.showResult(result, null, {
-        text: `💧🔥 −${pen.drain} · ${pen.duration} sn ${pen.multiplier} kat hızlı düşüş · sonraki yanlış −${next.drain}`,
+        text: `Su/ısı −${pen.drain} · ${pen.duration} sn`,
       });
-      this.hud.toast(`Yanlış koordinat! Su ve ısı −${pen.drain}, barlar ${pen.duration} sn ${pen.multiplier} kat hızlı düşecek`, 'danger');
       this.audio.sfx('wrong');
       this.cameras.main.shake(260, 0.004 + Math.min(this.levelWrongs, 3) * 0.003);
       this.cameras.main.flash(220, 160, 20, 20, false);
