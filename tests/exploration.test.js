@@ -99,9 +99,15 @@ test('old saved explorers get a valid hat color and color changes produce distin
 test('every playable climate has contextual resident dialogue and travel advice', () => {
   const climates = new Set(LOCATIONS.map((location) => location.climate));
   assert.ok(climates.size >= 6);
-  for (const location of LOCATIONS) for (const i of [0, 1]) {
-    const speech = Residents.dialogue(location, i);
-    assert.ok(speech.name && speech.text.length > 50 && speech.tip.length > 20);
-    assert.ok(!speech.text.includes(location.name));
+  for (const location of LOCATIONS) {
+    const [first, second] = [0, 1].map((i) => Residents.dialogue(location, i));
+    assert.notEqual(first.name, second.name);
+    assert.notEqual(first.text, second.text);
+    for (const speech of [first, second]) {
+      assert.ok(speech.name && speech.text.trim());
+      assert.ok(!speech.text.includes(location.name));
+      const route = { OVA: /köprü/i, PLATO: /geçit/i, DAG: /patika/i }[location.landform];
+      assert.match(speech.tip, route);
+    }
   }
 });
