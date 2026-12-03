@@ -106,7 +106,7 @@ test('every playable climate has contextual resident dialogue and travel advice'
     for (const speech of [first, second]) {
       assert.ok(speech.name && speech.text.trim());
       assert.ok(!speech.text.includes(location.name));
-      const route = { OVA: /köprü/i, PLATO: /geçit/i, DAG: /patika/i }[location.landform];
+      const route = { OVA: /köprü/i, PLATO: /geçi[dt]/i, DAG: /patika/i }[location.landform];
       assert.match(speech.tip, route);
     }
   }
