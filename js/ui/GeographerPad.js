@@ -374,7 +374,7 @@
       this.doc.getElementById('shadow-answer').textContent = latitude === null
         ? (input.value.trim() ? 'Örn. 0,58 m'
           : 'Ölçümü gir.')
-        : 'Yaklaşık ' + latitude + '° enlem';
+        : 'Tahmini enlem ' + latitude + '°';
     }
 
     _useShadowMeasurement() {
