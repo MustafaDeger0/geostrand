@@ -7,16 +7,13 @@
  *
  *  SOL — Gözlemler: bu bölgedeki ipucu kartları (3–5 adet)
  *    • Bulunmamış kart soluk ve kesik çizgili → neyin eksik olduğu bir bakışta görülür
- *    • Bulunan kart: renkli etiketler + tek kısa cümle
+ *    • Bulunan kart: ipucu etiketleri
  *    • Gölge kartında pusula şeması (gölgenin yönü ve uzunluğu)
  *    • Açılır "gölgeden enlem" cetveli
  *  SAĞ — Tahmin: ① Yarım küre ② İklim ③ Enlem (+ ④ Yer şekli, ⑤ Kıta)
  *  SONUÇ — iki yerde birden, kaydırmadan görülür:
- *    • Alt şerit (hep görünür): "✘ 2/3 doğru · kırmızı alanları düzelt" ya da
- *      doğruysa ⭐ yıldız, gerçek konum ve "Sonraki bölgeye uç"
- *    • Her sorunun kendisinde: yeşil ✔ / kırmızı ✘ çerçeve + o soru için ipucu
- *      ("Daha büyük bir enlem dene ↑"). İlk yanlış soru ekrana kaydırılır.
- *      Öğrenci yanlış soruyu değiştirince işaret kalkar.
+ *    • Alt şerit doğru sayısını veya kurtarma sonucunu gösterir.
+ *    • Soruların yanında kısa durum işaretleri gösterilir.
  *
  *  Pad oyun kuralı içermez: formu gönderince PREDICTION_SUBMIT olayını yayar,
  *  sonucu GameScene'den showResult() ile alır.
@@ -102,6 +99,7 @@
       this.clueIds = tier.clues;
       this.fields = tier.fields;
       this.notes.clear();
+      this.doc.getElementById('shadow-guide').open = false;
       this.doc.getElementById('shadow-length').value = '';
       this.doc.getElementById('shadow-load').disabled = true;
       this._syncShadowCalculation();
@@ -116,7 +114,7 @@
       this._syncLatitude();
       clearInterval(this._lockTimer);
       this._lockTimer = null;
-      this.el.submit.textContent = '📡 Koordinatı gönder';
+      this.el.submit.textContent = '📡 Gönder';
       this._setFormLocked(false);
       this._clearMarks();
       this.el.result.className = 'pad-result hidden';
@@ -149,11 +147,8 @@
       this._clearMarks();
       const data = new FormData(this.el.form);
       const missing = this.fields.filter((f) => f !== 'latitude' && !data.get(f));
-      missing.forEach((f) => this._mark(f, 'missing', 'Bunu seçmedin'));
-      this.el.result.className = 'pad-result warn';
-      this.el.result.innerHTML = `<div class="res-head">✋ ${missing.length > 1 ? `${missing.length} soru boş` : 'Bir soru boş'}</div>
-        <p class="res-hint">${errors.map(escapeHtml).join(' · ')}</p>`;
-      this._reveal(missing[0]);
+      missing.forEach((f) => this._mark(f, 'missing'));
+      this.showMessage(missing.length ? `${missing.length} boş alan` : errors[0] || 'Alanları kontrol et.');
     }
 
     /**
@@ -165,11 +160,7 @@
      */
     showResult(result, reveal, penalty) {
       this._clearMarks();
-      // Her soruyu kendi yerinde işaretle: ✔ yeşil, ✘ kırmızı + ipucu
-      result.feedback.forEach((f) => {
-        const arrow = f.direction === 'lower' ? ' ↓' : f.direction === 'higher' ? ' ↑' : '';
-        this._mark(f.field, f.ok ? 'ok' : 'bad', f.ok ? '' : `${f.hint}${arrow}`);
-      });
+      result.feedback.forEach((f) => this._mark(f.field, f.ok ? 'ok' : 'bad', f.direction));
 
       if (result.isCorrect) {
         this._setFormLocked(true);
@@ -182,8 +173,7 @@
             <div class="res-head">✔ Kurtarıldın! <span class="stars" aria-label="${reveal.stars} yıldız">${stars}</span></div>
             <p class="reveal">${escapeHtml(reveal.name)}</p>
             <div class="badges">${badges}</div>
-            <p class="summary">${escapeHtml(reveal.summary)}</p>
-            <p class="points">+${reveal.points} puan${reveal.fast ? ' · hızlı çözüm bonusu' : ''}</p>
+            <p class="points">+${reveal.points} puan</p>
             <p class="shop-quest-reward" role="status" hidden></p>
           </div>
           <button type="button" class="btn-signal" id="pad-next">${reveal.nextLabel || '🛩️ Sonraki bölgeye uç'}</button>`;
@@ -191,21 +181,10 @@
         return;
       }
 
-      // Yanlış: alt şeritte kısa özet (hangi sorular yanlış), ayrıntı soruların yanında
-      const wrong = result.feedback.filter((f) => !f.ok);
-      const names = wrong.map((f) => {
-        const arrow = f.direction === 'lower' ? ' ↓' : f.direction === 'higher' ? ' ↑' : '';
-        return `<span class="badge bad">✘ ${escapeHtml(f.label)}${arrow}</span>`;
-      }).join('');
+      const penaltyText = penalty?.text;
       this.el.result.className = 'pad-result fail';
-      this.el.result.innerHTML = `
-        <div class="res-head">✘ ${result.correctCount}/${result.total} doğru <small>⚠️ ${escapeHtml(penalty && penalty.text ? penalty.text : 'Barlar bir süre hızlı düşecek')}</small></div>
-        <div class="badges">${names}<span class="res-tip">Kırmızı soruları düzelt, tekrar gönder</span></div>`;
-      this._reveal(wrong[0] && wrong[0].field);
-      // Sonuç her denemede yeniden "sallanır": aynı sonuç gelse de fark edilsin
-      this.el.result.classList.remove('shake');
-      void this.el.result.offsetWidth;
-      this.el.result.classList.add('shake');
+      this.el.result.innerHTML = `<strong>${result.correctCount}/${result.total} doğru</strong>
+        ${penaltyText ? `<small>${escapeHtml(penaltyText)}</small>` : ''}`;
     }
 
     // ================================================================== //
@@ -214,9 +193,7 @@
 
     /** Yanlış: sorular işaretlenir + telsiz kilidi geri sayımı */
     showRaceWrong(result, lockMs) {
-      this.showResult(result, null);
-      const sub = this.el.result.querySelector('.res-head small');
-      if (sub) sub.textContent = `📡 Telsiz ${Math.round(lockMs / 1000)} sn kilitlendi · her yanlış −${GS.CONFIG.RACE.wrongPenalty} puan`;
+      this.showResult(result, null, { text: `−${GS.CONFIG.RACE.wrongPenalty} puan` });
       this.lockSubmit(lockMs);
     }
 
@@ -233,7 +210,7 @@
         <div class="res-main">
           <div class="res-head">${medal} ${rank}. sırada bildin!</div>
           <p class="reveal">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · +${points} puan</p>
-          <p class="summary">Diğer kâşifler bekleniyor. Tur bitince gerçek konum açıklanacak.</p>
+          <p class="summary">Tur sonu bekleniyor.</p>
         </div>`;
     }
 
@@ -248,11 +225,11 @@
           clearInterval(this._lockTimer);
           this._lockTimer = null;
           btn.disabled = false;
-          btn.textContent = '📡 Koordinatı gönder';
+          btn.textContent = '📡 Gönder';
           return;
         }
         btn.disabled = true;
-        btn.textContent = `📡 Telsiz kilitli: ${Math.ceil(left / 1000)} sn`;
+        btn.textContent = `Kilitli · ${Math.ceil(left / 1000)} sn`;
       };
       tick();
       this._lockTimer = setInterval(tick, 200);
@@ -266,7 +243,7 @@
         btn.textContent = '📡 Gönderiliyor…';
       } else if (!this._lockTimer) {
         btn.disabled = false;
-        btn.textContent = '📡 Koordinatı gönder';
+        btn.textContent = '📡 Gönder';
       }
     }
 
@@ -277,34 +254,30 @@
       return this.el.form.querySelector(`fieldset[data-field="${field}"]`);
     }
 
-    /** @param {'ok'|'bad'|'missing'} state */
-    _mark(field, state, note) {
+    _mark(field, state, direction) {
       const fs = this._fieldset(field);
       if (!fs) return;
       fs.classList.add(`is-${state}`);
-      const legend = fs.querySelector('legend');
-      legend.insertAdjacentHTML('beforeend',
-        `<span class="field-mark">${state === 'ok' ? '✔ Doğru' : state === 'bad' ? '✘ Yanlış' : '✋ Boş'}</span>`);
-      if (note) legend.insertAdjacentHTML('afterend', `<p class="field-note">💡 ${escapeHtml(note)}</p>`);
+      if (state !== 'ok') fs.setAttribute('aria-invalid', 'true');
+      const { icon, label } = state === 'ok' ? { icon: '✓', label: 'Doğru' }
+        : state === 'missing' ? { icon: '!', label: 'Boş' }
+        : direction === 'lower' ? { icon: '↓', label: 'Enlemi azalt' }
+        : direction === 'higher' ? { icon: '↑', label: 'Enlemi artır' } : { icon: '×', label: 'Yanlış' };
+      const status = this.doc.createElement('span');
+      status.className = 'pad-field-status';
+      status.title = label;
+      status.innerHTML = `<span aria-hidden="true">${icon}</span><span class="pad-status-label">${label}</span>`;
+      fs.querySelector('legend').appendChild(status);
     }
 
     _unmark(fs) {
       fs.classList.remove('is-ok', 'is-bad', 'is-missing');
-      fs.querySelectorAll('.field-mark, .field-note').forEach((n) => n.remove());
+      fs.removeAttribute('aria-invalid');
+      fs.querySelector('.pad-field-status')?.remove();
     }
 
     _clearMarks() {
       this.el.form.querySelectorAll('fieldset').forEach((fs) => this._unmark(fs));
-    }
-
-    /** İlk yanlış/boş soruyu görünür yap (telefonda sorular aşağıda kalabilir) */
-    _reveal(field) {
-      const fs = field && this._fieldset(field);
-      if (!fs) return;
-      const body = this.el.body;
-      const top = fs.getBoundingClientRect().top - body.getBoundingClientRect().top;
-      const visible = top >= 0 && top + 60 <= body.clientHeight;
-      if (!visible) body.scrollTo({ top: body.scrollTop + top - 12, behavior: 'smooth' });
     }
 
     /** Sahne kapanırken tüm DOM dinleyicilerini kaldır */
@@ -363,7 +336,10 @@
           this.close();
         }
       });
-      on(this.el.latInput, 'input', () => this._syncLatitude());
+      on(this.el.latInput, 'input', () => {
+        this._syncLatitude();
+        this._unmark(this._fieldset('latitude'));
+      });
       // Öğrenci bir soruyu değiştirince o sorunun ✔/✘ işareti kalkar
       on(this.el.form, 'change', (e) => {
         const fs = e.target.closest('fieldset');
@@ -396,9 +372,9 @@
       const input = this.doc.getElementById('shadow-length');
       const latitude = GeographerPad.latitudeFromShadow(input.value);
       this.doc.getElementById('shadow-answer').textContent = latitude === null
-        ? (input.value.trim() ? 'Metre cinsinden bir sayı yaz. Örnek: 0,58 veya 0.58.'
-          : 'Çubuğu inceleyince ölçüm burada otomatik görünür. İstersen örnek bir uzunluk da yazabilirsin.')
-        : 'Yaklaşık ' + latitude + '° enlem. Tahmin bölümündeki Enlem değerini ' + latitude + '° olarak seç.';
+        ? (input.value.trim() ? 'Örn. 0,58 m'
+          : 'Ölçümü gir.')
+        : 'Yaklaşık ' + latitude + '° enlem';
     }
 
     _useShadowMeasurement() {
@@ -431,7 +407,7 @@
         <article class="slot empty" data-slot="${id}">
           <div class="slot-icon">${T[id].icon}</div>
           <div class="slot-body"><div class="slot-title">${T[id].title}</div>
-            <div class="slot-content"><span class="slot-missing">? · haritada bul</span></div></div>
+            <div class="slot-content"><span class="slot-missing">Henüz bulunmadı</span></div></div>
           ${id === 'sunstick' ? '<div class="slot-diagram" aria-hidden="true"></div>' : ''}
         </article>`).join('');
       this.el.count.textContent = `0/${this.clueIds.length}`;
@@ -444,8 +420,7 @@
       if (!slot || !clue) return;
       slot.classList.remove('empty');
       slot.querySelector('.slot-content').innerHTML = `
-        <div class="tags">${clue.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>
-        <p class="slot-text">${escapeHtml(clue.text)}</p>`;
+        <div class="tags">${clue.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>`;
       if (id === 'sunstick') slot.querySelector('.slot-diagram').innerHTML = shadowDiagram(clue.shadow);
     }
   }
