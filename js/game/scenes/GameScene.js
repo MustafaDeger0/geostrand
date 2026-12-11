@@ -691,12 +691,12 @@
     _startRescue() {
       const usesBeacon = !this.daily && !this.weekly && !this.learning && this.locations.levelNumber % 2 === 0;
       const position = usesBeacon && GS.Navigation.landingSite(this.world.navigation, this.player, this.targets);
-      this.touch.cancelMove();
       if (!position) {
         const flight = this.rescueFlight.play();
         if (this.rescueFlight.isPlaying) this.pad.close();
         return flight;
       }
+      this.touch.cancelMove();
       const marker = new GS.Interactable(this, position.x, position.y, {
         type: 'beacon', texture: 'sunstick', prompt: 'Kurtarma işaretini yak',
         marker: { text: '🚁', color: '#8bd2d5' },
