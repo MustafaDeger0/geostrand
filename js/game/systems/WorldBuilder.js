@@ -133,8 +133,17 @@
       }
       this._buildDecor(climate);
       this._buildWalkMap(); // navigation includes houses, clues and decorative tree trunks
-      const quest = fieldQuest && residents.length
-        ? this._buildStation(location, residents[0], [...interactables, ...crateObjs, ...residents]) : null;
+      const quests = [];
+      if (fieldQuest) {
+        const reserved = [...interactables, ...crateObjs, ...residents];
+        for (const [index, host] of residents.entries()) {
+          const task = this._buildStation(location, host, reserved, index ? 'sample' : 'station');
+          if (!task) continue;
+          quests.push(task);
+          reserved.push(task.station);
+          host.marker.setText('!');
+        }
+      }
       const fog = this._track(scene.add.graphics().setDepth(3800));
       const edgeColor = Phaser.Display.Color.IntegerToColor(climate.groundColor).darken(40).color;
       TP().drawEdgeFog(fog, this.cfg.width, this.cfg.height, edgeColor);
@@ -183,7 +192,7 @@
         terrain,
         interactables,           // ipucu nesneleri
         residents,
-        quest,
+        quests,
         navigation: this.walk,
         crates: crateObjs,       // yardım sandıkları
         obstacles,
@@ -595,8 +604,8 @@
       return residents;
     }
 
-    _buildStation(location, host, targets) {
-      const channel = this.channel;
+    _buildStation(location, host, targets, kind) {
+      const channel = kind === 'station' ? this.channel : null;
       let point, crossing, best = Infinity;
       const { C, cols, rows, seen } = this.walk;
       const sideAt = (x, y) => {
@@ -628,12 +637,13 @@
       if (!point) return null;
       if (channel) crossing = channel.kind;
       const station = this._track(new GS.Interactable(this.scene, point.x, point.y, {
-        type: 'station', texture: 'altimeter', prompt: 'İstasyonu kontrol et',
-        marker: { text: '📡', color: '#8bd2d5' },
+        type: 'station', texture: 'altimeter',
+        prompt: kind === 'sample' ? 'Yaprağı incele' : 'İstasyonu kontrol et',
+        marker: { text: kind === 'sample' ? '🍃' : '📡', color: '#8bd2d5' },
       }));
       station.setVisible(false);
       station.marker.setVisible(false);
-      return { ...GS.Residents.survey(location, crossing), host, station };
+      return { ...GS.Residents.survey(location, crossing, kind), host, station, state: 'available' };
     }
 
     _reserve(r, opts, optional = false) {

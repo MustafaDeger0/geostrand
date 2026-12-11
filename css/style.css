@@ -466,6 +466,57 @@ body:not(.fx-on) #vignette { display: none; }
 .field-trail button.tracked::after {
   content: '✓'; color: #21402d; font-size: 15px; line-height: 1;
 }
+
+.field-progress {
+  display: block; width: 100%; height: 9px; accent-color: #9fd5a8;
+}
+.field-soil, .field-leaf-sample { position: relative; touch-action: none; }
+.field-tool {
+  position: absolute; z-index: 2; left: var(--tool-x, 0); top: var(--tool-y, 0);
+  pointer-events: none; display: none;
+}
+.tool-active .field-tool { display: block; }
+.field-brush {
+  width: 34px; height: 42px; transform: translate(-45%, -78%) rotate(35deg);
+  background: linear-gradient(90deg, #ad6d39 0 36%, #f1b377 36% 70%, #8a4d29 70%) center 0 / 9px 27px no-repeat;
+}
+.field-brush::after {
+  position: absolute; bottom: 0; left: 6px; width: 22px; height: 18px; content: '';
+  border-top: 4px solid #536664; border-radius: 3px 3px 7px 7px;
+  background: repeating-linear-gradient(90deg, #d2aa6e 0 2px, #f1cb8a 2px 4px);
+}
+.field-loupe {
+  width: 68px; height: 68px; translate: -50% -50%; border: 4px solid #ffdf9c;
+  border-radius: 50%; box-shadow: inset 0 0 12px #24443763, 0 2px 8px #263c2c83;
+  background: #c5ffd731; backdrop-filter: saturate(1.45) contrast(1.16);
+}
+.field-loupe::after {
+  position: absolute; top: 50%; left: calc(100% - 3px);
+  width: 24px; height: 7px; border-radius: 6px; background: #bd8b57; content: '';
+  transform-origin: left center; rotate: 39deg;
+}
+.field-clod.brushed:not(.cleared) span { opacity: .62; scale: .7; }
+.field-clod.brushed { position: relative; overflow: hidden; }
+.field-clod.brushed::after {
+  position: absolute; inset: 20%; content: ''; pointer-events: none;
+  background: radial-gradient(circle at 25% 35%, #eed6a2 0 2px, transparent 3px),
+    radial-gradient(circle at 56% 37%, #eed6a2 0 3px, transparent 4px),
+    radial-gradient(circle at 70% 65%, #d9ae68 0 2px, transparent 3px);
+  animation: field-dust .28s ease-out both;
+}
+.field-clod.cleared::after { animation: field-clear .25s ease-out both; }
+@keyframes field-dust { to { opacity: 0; transform: translateY(-12px) scale(1.5); } }
+@keyframes field-clear { to { opacity: 0; transform: translateY(-16px) scale(1.8); } }
+.field-ruler.aligned .field-axis { outline: 2px solid #d4f29a; }
+.field-terrain::after {
+  position: absolute; content: ''; top: 0; bottom: 0; left: clamp(0px, var(--scan, 0%), calc(100% - 2px));
+  width: 2px; background: #fce7a4;
+}
+.field-terrain.aligned { outline: 2px solid #acd88a; }
+.field-calibration[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .field-clod.brushed::after, .field-clod.cleared::after { animation: none; opacity: 0; }
+}
 .field-station {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0;
 }
