@@ -76,7 +76,7 @@
       if (!exit.length) continue;
       const path = approach.concat(exit.slice(1));
       const metres = pathLength(path, start);
-      if (metres < length + 90 || metres > length + 620 || (sheltered && metres >= sheltered.length)) continue;
+      if (metres < length + 90 || metres > length * 1.75 || metres > length + 460 || (sheltered && metres >= sheltered.length)) continue;
       sheltered = { path, length: metres };
     }
     return sheltered ? { exposed: { path: exposed, length }, sheltered } : null;
