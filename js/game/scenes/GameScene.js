@@ -471,7 +471,7 @@
       const w = this.weather;
       const k = this.tier.decayMultiplier;
       const sheltered = this.trail?.kind === 'sheltered' && this._nearTrail();
-      const exposure = (factor) => sheltered && factor > 1 ? 1 + (factor - 1) * 0.25 : factor;
+      const exposure = (factor) => sheltered && factor > 1 ? factor * 0.55 : factor;
       return {
         hydrationFactor: climate.hydrationFactor * exposure(w.hydration) * k,
         tempFactor: Phaser.Math.Linear(climate.tempDayFactor, climate.tempNightFactor, this.dayNight.nightness) * exposure(w.temp) * k,
