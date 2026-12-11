@@ -440,6 +440,22 @@
     </div>
   </dialog>
 
+  <dialog id="weather-route" class="expedition-dialog" aria-labelledby="weather-route-title">
+    <h2 id="weather-route-title">Toprak örneğine giden yollar</h2>
+    <p id="weather-route-context"></p>
+    <div class="weather-route-options">
+      <button type="button" class="btn-ghost" data-weather-route="exposed">
+        <strong>Kestirmeyi izle</strong><span>Daha kısa · hava etkisine açık</span>
+      </button>
+      <button type="button" class="btn-ghost" data-weather-route="sheltered">
+        <strong>Siperli yolu izle</strong><span>Daha uzun · hava etkisi azalır</span>
+      </button>
+    </div>
+    <div class="expedition-actions">
+      <button id="weather-route-dismiss" type="button" class="btn-ghost">Kendim keşfedeceğim</button>
+    </div>
+  </dialog>
+
   <p id="rescue-status" class="rescue-status hidden" role="status">Kurtarma helikopteri geliyor…</p>
 
   <dialog id="region-reward" class="region-reward" aria-labelledby="region-reward-title" aria-describedby="region-reward-place region-reward-rating">
