@@ -40,9 +40,10 @@
 
     get isOpen() { return this.root.open; }
 
-    open(target, location, { onSave, onClose }) {
+    open(target, location, { onSave, onClose, onFeedback }) {
       this.onSave = onSave;
       this.onClose = onClose;
+      this.onFeedback = onFeedback;
       this.body.replaceChildren();
       this.save.disabled = true;
       this.title.textContent = {
@@ -54,7 +55,10 @@
       if (target.type === 'tree') this._plant(location.treeStyle);
       if (target.type === 'altimeter') this._altimeter(target.clue, location.landform);
       if (target.type === 'fauna') this._fauna(target.clue, location.elevation);
-      if (target.type === 'station') this._station(target.clue);
+      if (target.type === 'station') {
+        if (target.clue.kind === 'sample') this._plant(location.treeStyle);
+        else this._station(target.clue);
+      }
       this.save.textContent = target.type === 'station' ? 'Kaydı al' : 'Pad’e kaydet';
       this.root.showModal();
     }
@@ -62,7 +66,7 @@
     close(saved = false) {
       if (!this.isOpen || (saved && this.save.disabled)) return;
       const finish = this.onSave, restore = this.onClose;
-      this.onSave = this.onClose = null;
+      this.onSave = this.onClose = this.onFeedback = null;
       this.root.close();
       restore?.();
       if (saved) finish?.();
@@ -86,6 +90,8 @@
       const sync = () => {
         const reading = Number(input.value) / 100;
         const aligned = matchesShadow(reading, shadow.length);
+        if (aligned && this.save.disabled) this.onFeedback?.('bip');
+        ruler.classList.toggle('aligned', aligned);
         this.save.disabled = !aligned;
         const value = format(aligned ? shadow.length : reading);
         input.setAttribute('aria-valuetext', value);
@@ -97,75 +103,115 @@
       sync();
     }
 
+    // Real pointer gestures and keyboard activation converge on the same tool action.
+    _trackTool(stage, onContact) {
+      let pointer = null;
+      let previous = null;
+      const move = (event) => {
+        const { left, top } = stage.getBoundingClientRect();
+        stage.style.setProperty('--tool-x', (event.clientX - left) + 'px');
+        stage.style.setProperty('--tool-y', (event.clientY - top) + 'px');
+        const cell = stage.ownerDocument.elementFromPoint(event.clientX, event.clientY)?.closest('button');
+        const hit = cell && stage.contains(cell) ? cell : null;
+        if (hit && hit !== previous) onContact(hit);
+        previous = hit;
+      };
+      stage.addEventListener('pointerdown', (event) => {
+        if (pointer !== null || event.button !== 0) return;
+        pointer = event.pointerId;
+        stage.setPointerCapture(pointer);
+        stage.classList.add('tool-active');
+        move(event);
+      });
+      stage.addEventListener('pointermove', (event) => {
+        if (pointer === event.pointerId) move(event);
+      });
+      const end = (event) => {
+        if (pointer !== event.pointerId) return;
+        pointer = previous = null;
+        stage.classList.remove('tool-active');
+      };
+      stage.addEventListener('pointerup', end);
+      stage.addEventListener('pointercancel', end);
+      stage.addEventListener('lostpointercapture', end);
+      stage.addEventListener('click', (event) => {
+        if (event.detail !== 0) return;
+        const cell = event.target.closest('button');
+        if (cell && stage.contains(cell)) onContact(cell);
+      });
+    }
+
     _soil(clue, color) {
       this.body.innerHTML = `
-        <p>Fırçayı toprağın üzerinde gezdir veya keseklere dokun. Yüzey açıldıkça örneğin dokusu ortaya çıkar.</p>
+        <p>Fırçayı gezdir veya dokun. Her alanı iki kez temizle.</p>
         <div class="field-soil" role="group" aria-label="Toprak numunesi">
           ${Array.from({ length: 6 }, (_, i) =>
-            `<button type="button" class="field-clod" aria-label="${i + 1}. keseği temizle"><span aria-hidden="true"></span></button>`
+            `<button type="button" class="field-clod" aria-label="${i + 1}. alanı fırçala"><span aria-hidden="true"></span></button>`
           ).join('')}
+          <span class="field-tool field-brush" aria-hidden="true"></span>
         </div>
+        <progress class="field-progress" max="12" value="0" aria-label="Toprak incelemesi"></progress>
         <p class="field-measure" role="status">Temizlenen alan 0/6</p>`;
       const tray = this.body.querySelector('.field-soil');
+      const progress = this.body.querySelector('progress');
       const status = this.body.querySelector('[role="status"]');
       tray.style.setProperty('--soil-color', '#' + color.toString(16).padStart(6, '0'));
-      const total = tray.children.length;
+      const cells = [...tray.querySelectorAll('.field-clod')];
       let cleared = 0;
-      const sweep = (target) => {
-        const cell = target?.closest('.field-clod');
-        if (!cell || !tray.contains(cell) || cell.classList.contains('cleared')) return;
+      this._trackTool(tray, (cell) => {
+        if (cell.classList.contains('cleared')) return;
+        progress.value += 1;
+        if (!cell.classList.contains('brushed')) {
+          cell.classList.add('brushed');
+          this.onFeedback?.('type');
+          return;
+        }
         cell.classList.add('cleared');
         cell.setAttribute('aria-disabled', 'true');
-        cleared += 1;
-        const ready = cleared === total;
-        status.textContent = ready ? clue.tags.join(' · ') : `Temizlenen alan ${cleared}/${total}`;
+        const ready = ++cleared === cells.length;
+        status.textContent = ready ? clue.tags.join(' · ') : `Temizlenen alan ${cleared}/${cells.length}`;
         status.classList.toggle('aligned', ready);
         this.save.disabled = !ready;
-      };
-      tray.addEventListener('click', (event) => sweep(event.target));
-      tray.addEventListener('pointerdown', (event) => {
-        if (event.button === 0) sweep(event.target);
-      });
-      tray.addEventListener('pointermove', (event) => {
-        if (event.buttons & 1) sweep(tray.ownerDocument.elementFromPoint(event.clientX, event.clientY));
+        this.onFeedback?.(ready ? 'bip' : 'interact');
       });
     }
 
     _plant(style) {
       const specimen = Object.hasOwn(LEAVES, style) ? style : 'broadleaf';
       this.body.innerHTML = `
-        <p>Büyüteci örneğin üç noktasına tut. İnceleme tamamlanınca bitkinin özelliği ortaya çıkar.</p>
+        <p>Büyüteci gezdir veya üç noktaya dokun.</p>
         <div class="field-leaf-sample" role="group" aria-label="Bitki örneği">
           <span class="field-leaf ${specimen}" aria-hidden="true"></span>
           <span class="field-lens" hidden aria-hidden="true">
             <span class="field-leaf ${specimen}"></span>
           </span>
           ${Array.from({ length: 3 }, (_, i) =>
-            `<button type="button" class="field-mark" aria-label="${i + 1}. noktayı büyüt"><span aria-hidden="true">${i + 1}</span></button>`
+            `<button type="button" class="field-mark" data-point="${i + 1}" aria-label="${i + 1}. noktayı büyüt"><span aria-hidden="true">${i + 1}</span></button>`
           ).join('')}
+          <span class="field-tool field-loupe" aria-hidden="true"></span>
         </div>
+        <progress class="field-progress" max="3" value="0" aria-label="Bitki incelemesi"></progress>
         <p class="field-measure" role="status">İncelenen nokta 0/3</p>`;
       const sample = this.body.querySelector('.field-leaf-sample');
-      const marks = sample.querySelectorAll('.field-mark');
       const lens = sample.querySelector('.field-lens');
       const status = this.body.querySelector('[role="status"]');
-      let inspected = 0;
-      marks.forEach((mark, index) => {
-        mark.addEventListener('click', () => {
-          sample.dataset.point = String(index + 1);
-          lens.hidden = false;
-          if (mark.classList.contains('inspected')) return;
-          mark.classList.add('inspected');
-          mark.firstElementChild.textContent = '✓';
-          mark.setAttribute('aria-label', `${index + 1}. nokta incelendi, yeniden büyüt`);
-          inspected += 1;
-          const ready = inspected === marks.length;
-          status.textContent = ready ? LEAVES[specimen] : `İncelenen nokta ${inspected}/${marks.length}`;
-          status.classList.toggle('aligned', ready);
-          this.save.disabled = !ready;
-        });
+      const progress = this.body.querySelector('progress');
+      this._trackTool(sample, (mark) => {
+        sample.dataset.point = mark.dataset.point;
+        lens.hidden = false;
+        if (mark.classList.contains('inspected')) return;
+        mark.classList.add('inspected');
+        mark.firstElementChild.textContent = '✓';
+        mark.setAttribute('aria-label', `${mark.dataset.point}. nokta incelendi, yeniden büyüt`);
+        progress.value += 1;
+        const ready = progress.value === progress.max;
+        status.textContent = ready ? LEAVES[specimen] : `İncelenen nokta ${progress.value}/${progress.max}`;
+        status.classList.toggle('aligned', ready);
+        this.save.disabled = !ready;
+        this.onFeedback?.(ready ? 'bip' : 'interact');
       });
     }
+
     _altimeter(clue, landform) {
       const center = 32 + (clue.elevation % 37);
       this.body.innerHTML = `
@@ -191,6 +237,9 @@
         if (status.textContent !== message) status.textContent = message;
         input.setAttribute('aria-valuetext', signal);
         status.classList.toggle('aligned', ready);
+        terrain.classList.toggle('aligned', ready);
+        terrain.style.setProperty('--scan', input.value + '%');
+        if (ready && this.save.disabled) this.onFeedback?.('bip');
         this.save.disabled = !ready;
       };
       input.addEventListener('input', sync);
@@ -203,22 +252,43 @@
           <button type="button" class="btn-ghost">① Sensörü aç</button>
           <button type="button" class="btn-ghost" disabled></button>
         </div>
-        <p class="field-measure aligned" role="status"></p>`;
+        <label class="field-calibration" hidden>
+          <span>Sensörü yeşil banda ayarla</span>
+          <input type="range" min="0" max="100" step="1" value="0">
+        </label>
+        <p class="field-measure" role="status"></p>`;
       const [power, measure] = this.body.querySelectorAll('button');
+      const calibration = this.body.querySelector('.field-calibration');
+      const slider = calibration.querySelector('input');
       const status = this.body.querySelector('[role="status"]');
+      const center = task.item === 'heat' ? 64 : 42;
+      calibration.style.setProperty('--band-start', (center - 7) + '%');
+      calibration.style.setProperty('--band-end', (center + 7) + '%');
+      slider.addEventListener('input', () => {
+        const offset = Number(slider.value) - center;
+        const ready = Math.abs(offset) <= 7;
+        const signal = ready ? 'Sensör hazır' : offset < 0 ? 'Ayarı artır' : 'Ayarı azalt';
+        if (ready && measure.disabled) this.onFeedback?.('bip');
+        measure.disabled = !ready;
+        slider.setAttribute('aria-valuetext', signal);
+        status.textContent = signal;
+      });
       measure.textContent = '② ' + task.reading;
       power.addEventListener('click', () => {
         power.dataset.done = '';
         power.textContent = '✓ Sensör açık';
         power.disabled = true;
-        measure.disabled = false;
-        measure.focus();
+        calibration.hidden = false;
+        slider.focus();
       });
       measure.addEventListener('click', () => {
+        calibration.hidden = true;
         measure.dataset.done = '';
         measure.textContent = '✓ Ölçüm hazır';
         measure.disabled = true;
         status.textContent = task.icon + ' Kayıt hazır';
+        status.classList.add('aligned');
+        this.onFeedback?.('interact');
         this.save.disabled = false;
         this.save.focus();
       });
@@ -248,6 +318,7 @@
             return;
           }
           button.classList.add('tracked');
+          this.onFeedback?.(found === 2 ? 'bip' : 'interact');
           button.setAttribute('aria-disabled', 'true');
           found += 1;
           const ready = found === 3;
