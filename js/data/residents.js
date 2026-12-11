@@ -25,10 +25,17 @@
     TUNDRA: { title: 'Donmuş zemin', icon: '❄️', reading: 'Isıyı ölç', item: 'heat' },
   };
 
-  function survey(location, crossing) {
+  function survey(location, crossing, kind = 'station') {
     const route = crossing === 'river' ? 'Köprüyü kullan.'
       : crossing === 'canyon' ? 'Kanyon geçidini kullan.' : 'Mavi işareti izle.';
-    return { ...SURVEYS[location.climate], route };
+    if (kind === 'sample') return {
+      kind, title: 'Yaprak kaydı', destination: 'Örnek noktasına git', route,
+      seconds: 45, observation: 'tree', recovery: 10,
+    };
+    return {
+      ...SURVEYS[location.climate], kind: 'station', destination: 'İstasyona git', route,
+      seconds: 50, observation: 'soil',
+    };
   }
 
   root.Residents = { dialogue, survey };
