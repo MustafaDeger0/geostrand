@@ -48,5 +48,62 @@
       if (!blocked[n] && parent[n] < 0) { parent[n] = from; queue[tail++] = n; }
     }
   }
-  root.Navigation = { findPath };
+
+  function pathLength(path, start) {
+    let length = 0;
+    let previous = start;
+    for (const point of path) {
+      length += Math.hypot(point.x - previous.x, point.y - previous.y);
+      previous = point;
+    }
+    return length;
+  }
+
+  function weatherRoutes(map, start, goal, goalRange = 48) {
+    const exposed = findPath(map, start, goal, goalRange);
+    if (!exposed.length) return null;
+    const length = pathLength(exposed, start);
+    const dx = goal.x - start.x, dy = goal.y - start.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 160) return null;
+    let sheltered = null;
+    for (const side of [-1, 1]) for (const detour of [140, 220, 300]) {
+      const bend = { x: start.x + dx * 0.55 - side * dy / distance * detour,
+        y: start.y + dy * 0.55 + side * dx / distance * detour };
+      const approach = findPath(map, start, bend, 30);
+      if (!approach.length) continue;
+      const exit = findPath(map, approach.at(-1), goal, goalRange);
+      if (!exit.length) continue;
+      const path = approach.concat(exit.slice(1));
+      const metres = pathLength(path, start);
+      if (metres < length + 90 || metres > length * 1.75 || metres > length + 460 || (sheltered && metres >= sheltered.length)) continue;
+      sheltered = { path, length: metres };
+    }
+    return sheltered ? { exposed: { path: exposed, length }, sheltered } : null;
+  }
+
+  function landingSite(map, start, obstacles = []) {
+    if (!map) return null;
+    const { C, rows, cols, blocked, seen } = map;
+    let best = null, nearest = Infinity;
+    // Inspect only nearby grid cells. A clear 3 by 3 square leaves space for the aircraft.
+    const cx = Math.floor(start.x / C), cy = Math.floor(start.y / C);
+    const radius = Math.ceil(250 / C);
+    for (let row = Math.max(1, cy - radius); row < Math.min(rows - 1, cy + radius + 1); row++) {
+      for (let col = Math.max(1, cx - radius); col < Math.min(cols - 1, cx + radius + 1); col++) {
+        const pos = { x: (col + 0.5) * C, y: (row + 0.5) * C };
+        const distance = Math.hypot(pos.x - start.x, pos.y - start.y);
+        if (distance < 80 || distance > 250 || distance >= nearest) continue;
+        const i = row * cols + col;
+        if ((seen && !seen[i]) || [-cols, 0, cols].some((dy) =>
+          [-1, 0, 1].some((dx) => blocked[i + dy + dx]))) continue;
+        if (obstacles.some(({ x, y }) => Math.hypot(pos.x - x, pos.y - y) < 72)) continue;
+        best = pos;
+        nearest = distance;
+      }
+    }
+    return best;
+  }
+
+  root.Navigation = { findPath, weatherRoutes, landingSite };
 })(typeof module !== 'undefined' && module.exports ? module.exports : (window.GS = window.GS || {}));

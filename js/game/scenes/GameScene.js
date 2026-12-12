@@ -83,6 +83,19 @@
       // --- Oyun sistemleri (Phaser'a bağlı) ------------------------------
       this.worldBuilder = new GS.WorldBuilder(this, C.WORLD);
       this.rescueFlight = new GS.RescueFlight(this, document.getElementById('rescue-status'));
+      this.rescueSite = null;
+      this.routeDialog = document.getElementById('weather-route');
+      this.routePressed = (event) => {
+        const button = event.target.closest('button');
+        if (button?.dataset.weatherRoute) this._takeWeatherRoute(button.dataset.weatherRoute);
+        else if (button?.id === 'weather-route-dismiss') this._closeWeatherRoute();
+      };
+      this.routeCancelled = (event) => {
+        event.preventDefault();
+        this._closeWeatherRoute();
+      };
+      this.routeDialog.addEventListener('click', this.routePressed);
+      this.routeDialog.addEventListener('cancel', this.routeCancelled);
       this.targets = [];
       this.interaction = new GS.InteractionSystem(this, this.player, this.bus, C.PLAYER.interactRange);
       // Telefon / tablet: kaydır (joystick) ya da dokunduğun yere yürü
@@ -150,6 +163,10 @@
       // E tuşu: ipucu nesnesi → deftere yaz, görevi güncelle, Pad'i aç | sandık → eşya
       bus.on(E.INTERACT, (obj) => {
         if (this._isBlocked() || this.survival.isDead) return;
+        if (obj.type === 'beacon') {
+          if (this.rescueSite?.marker === obj) this._finishRescueSite();
+          return;
+        }
         if (obj.type === 'npc') {
           this._speakResident(obj);
           return;
@@ -197,6 +214,7 @@
       bus.on(E.PLAYER_DIED, () => {
         this.pad.close();
         this.menu.close();
+        this._clearTrail();
         this.player.setVelocity(0, 0);
         this.audio.sfx('death');
         if (this.daily) {
@@ -277,6 +295,7 @@
       const { interactables, crates, residents } = this.world;
       this.targets = [...interactables, ...crates, ...residents];
       if (this.activeQuest?.state === 'active') this.targets.push(this.activeQuest.station);
+      if (this.rescueSite?.marker.visible) this.targets.push(this.rescueSite.marker);
       this.interaction.setTargets(this.targets);
     }
 
@@ -380,7 +399,7 @@
       const halted = this._isHalted();                    // zaman durur
       const blocked = this._isBlocked() || dead;           // oyuncu hareket edemez
 
-      if (!dead && !halted) {
+      if (!dead && !halted && !this.rescueSite) {
         const gameDt = dt * (this.pad.isOpen ? this.cfg.PAD.timeScale : 1);
         this.elapsed += gameDt;
         if (!this.levelSolved) this.score.tick(gameDt);
@@ -388,6 +407,11 @@
         this.survival.update(gameDt, this._currentEnvironment());   // 2) Hayatta kalma
       }
       this._updateFieldQuest();
+      if (this.trail && Math.hypot(this.player.x - this.trail.end.x, this.player.y - this.trail.end.y) < 42) this._clearTrail();
+      if (!blocked && this.weatherRouteAt && this.elapsed >= this.weatherRouteAt) {
+        this.weatherRouteAt = null;
+        if (this._offerWeatherRoute()) return;
+      }
 
       // 3) Oyuncu ve etkileşim (klavye + dokunmatik)
       this.touch.setEnabled(!blocked);
@@ -407,6 +431,9 @@
         this.indicators.update(this.cameras.main, [task.host], !blocked && task.state === 'returning', bounds, true);
       }
 
+      if (this.rescueSite) this.indicators.update(this.cameras.main, [this.rescueSite.marker],
+        !blocked && this.rescueSite.marker.visible, bounds, true);
+
       // 5) Ses: ortam karışımı + ayak sesleri (müzik kendi zamanlayıcısıyla çalar)
       this.audio.update(dt, {
         light: this.dayNight.lightLevel,
@@ -418,7 +445,8 @@
 
     /** Zaman tamamen durur mu? (menü, rehber, karakter oluşturucu, uçuş) */
     _isHalted() {
-      return this._sending || this.shopReward || this.rescueFlight.isPlaying || GS.field.isOpen
+      return this._sending || (this.shopReward && !this.rescueSite) || this.rescueFlight.isPlaying
+        || this.routeDialog.open || GS.field.isOpen
         || GS.weeklyPanel.isOpen || this.hud.celebrationOpen || this.cinematic
         || this.menu.isOpen || this.traveling || GS.guide.isOpen || GS.creator.isOpen || GS.hub.isOpen;
     }
@@ -442,10 +470,69 @@
       const climate = GS.CLIMATES[this.world.location.climate];
       const w = this.weather;
       const k = this.tier.decayMultiplier;
+      const sheltered = this.trail?.kind === 'sheltered' && this._nearTrail();
+      const exposure = (factor) => sheltered && factor > 1 ? factor * 0.55 : factor;
       return {
-        hydrationFactor: climate.hydrationFactor * w.hydration * k,
-        tempFactor: Phaser.Math.Linear(climate.tempDayFactor, climate.tempNightFactor, this.dayNight.nightness) * w.temp * k,
+        hydrationFactor: climate.hydrationFactor * exposure(w.hydration) * k,
+        tempFactor: Phaser.Math.Linear(climate.tempDayFactor, climate.tempNightFactor, this.dayNight.nightness) * exposure(w.temp) * k,
       };
+    }
+
+
+    _offerWeatherRoute() {
+      if (this.levelSolved || !this.routeDialog.showModal) return false;
+      const soil = this.world.interactables.find((obj) => obj.type === 'soil' && !obj.inspected);
+      if (!soil) return false;
+      this.weatherChoices = GS.Navigation.weatherRoutes(this.world.navigation, this.player, soil);
+      if (!this.weatherChoices) return false;
+      this.touch.cancelMove();
+      this._setGameKeyboard(false);
+      const loss = this.weather.hydration > 1 && this.weather.temp > 1 ? 'Su ve ısı kaybı artıyor.'
+        : this.weather.hydration > 1 ? 'Su kaybı artıyor.' : 'Isı kaybı artıyor.';
+      this.routeDialog.querySelector('#weather-route-context').textContent = `${this.weather.icon} ${this.weather.label} · ${loss}`;
+      this.routeDialog.showModal();
+      return true;
+    }
+
+    _closeWeatherRoute() {
+      if (!this.routeDialog.open) return;
+      this.weatherChoices = null;
+      this.routeDialog.close();
+      this._setGameKeyboard(true);
+    }
+
+    _takeWeatherRoute(kind) {
+      const choice = this.weatherChoices?.[kind];
+      if (!choice || !this.routeDialog.open) return;
+      this._closeWeatherRoute();
+      this._clearTrail();
+      const path = [{ x: this.player.x, y: this.player.y }, ...choice.path];
+      const graphic = this.add.graphics().setDepth(2);
+      const color = kind === 'sheltered' ? 0x93e8a5 : 0xffb55d;
+      graphic.lineStyle(12, 0x122d30, 0.72);
+      graphic.strokePoints(path, false);
+      graphic.lineStyle(4, color, 0.95);
+      graphic.strokePoints(path, false);
+      this.trail = { kind, path, graphic, end: path.at(-1) };
+      this.touch.followRoute(choice.path);
+      this.hud.toast(kind === 'sheltered' ? 'Siperli rotada hava etkisi azalır.' : 'Kestirme toprak örneğine çıkar.', 'info');
+    }
+
+    _nearTrail() {
+      const { path } = this.trail;
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const along = Math.max(0, Math.min(1, ((this.player.x - a.x) * dx + (this.player.y - a.y) * dy)
+          / (dx * dx + dy * dy || 1)));
+        if (Math.hypot(this.player.x - a.x - along * dx, this.player.y - a.y - along * dy) <= 55) return true;
+      }
+      return false;
+    }
+
+    _clearTrail() {
+      this.trail?.graphic.destroy();
+      this.trail = null;
     }
 
     // ================================================================== //
@@ -498,6 +585,7 @@
     _rewardCorrect(result, authoritative) {
       const { bonusAmount, autoApply } = this.cfg.REWARD;
       this.levelSolved = true;
+      this._clearTrail();
       if (this.activeQuest) this._endFieldQuest('expired');
       this.locations.markEscaped();
       this.survival.clearPenalty();
@@ -568,10 +656,10 @@
         else rewards.push(GS.shop.rewardLocation(loc.id, { stars: scored.stars, repeatable: !this.daily, observations }));
         if (dailyLast) rewards.push(GS.shop.rewardDaily(this.daily.key));
       }
-      const rescue = this.rescueFlight.play();
-      if (this.rescueFlight.isPlaying) this.pad.close();
-      this.shopReward = Promise.all([rescue, Promise.allSettled(rewards)]).then(([, results]) => {
-        if (!this.sys.isActive() || !status.isConnected) return;
+      const solvedWorld = this.world;
+      const rescue = this._startRescue();
+      const completion = Promise.all([rescue, Promise.allSettled(rewards)]).then(([, results]) => {
+        if (this.world !== solvedWorld || !this.sys.isActive() || !status.isConnected) return;
         const coins = results.reduce((sum, item) => sum + (item.value?.coins || 0), 0);
         const failed = results.some((item) => item.status === 'rejected' || item.value?.reason === 'storage');
         if (this.weekly) {
@@ -594,7 +682,64 @@
           place: loc.name, stars: scored.stars, points: scored.points, coins, nextLabel: label,
         });
         this.audio.sfx(visible ? 'celebration' : 'correct');
-      }).finally(() => { this.shopReward = null; });
+      }).finally(() => {
+        if (this.shopReward === completion) this.shopReward = null;
+      });
+      this.shopReward = completion;
+    }
+
+    _startRescue() {
+      const usesBeacon = !this.daily && !this.weekly && !this.learning && this.locations.levelNumber % 2 === 0;
+      const position = usesBeacon && GS.Navigation.landingSite(this.world.navigation, this.player, this.targets);
+      if (!position) {
+        const flight = this.rescueFlight.play();
+        if (this.rescueFlight.isPlaying) this.pad.close();
+        return flight;
+      }
+      this.touch.cancelMove();
+      const marker = new GS.Interactable(this, position.x, position.y, {
+        type: 'beacon', texture: 'sunstick', prompt: 'Kurtarma işaretini yak',
+        marker: { text: '🚁', color: '#8bd2d5' },
+      });
+      const ring = this.add.circle(position.x, position.y, 30, 0x75e2bd, 0.2)
+        .setStrokeStyle(3, 0x91f1c3, 0.9).setDepth(3);
+      this.pad.close();
+      this.hud.setObjective({
+        clueIds: [], found: this.found, solved: true, fields: this.tier.fields,
+        solvedTitle: 'Koordinat doğru', solvedHint: GS.Device.say(
+          'Açık alana git, <kbd>E</kbd> ile kurtarma işaretini yak',
+          'Açık alandaki kurtarma işaretine dokun'),
+      });
+      return new Promise((resolve) => {
+        this.rescueSite = { ...position, marker, ring, resolve };
+        this._refreshTargets();
+      });
+    }
+
+    _finishRescueSite() {
+      const site = this.rescueSite;
+      this.touch.cancelMove();
+      site.marker.markInspected();
+      site.marker.setVisible(false);
+      site.marker.marker.setVisible(false);
+      site.ring.setFillStyle(0xfdb75f, 0.68).setStrokeStyle(4, 0xffe3a0, 1);
+      this._refreshTargets();
+      this.audio.sfx('interact');
+      this.rescueFlight.play(site).then(() => {
+        if (this.rescueSite !== site) return;
+        this._clearRescueSite();
+        this._updateObjective();
+      });
+    }
+
+    _clearRescueSite() {
+      const site = this.rescueSite;
+      if (!site) return;
+      this.rescueSite = null;
+      this.indicators.remove(site.marker);
+      site.marker.destroy();
+      site.ring.destroy();
+      site.resolve();
     }
 
     /**
@@ -785,7 +930,10 @@
       const n = this.locations.levelNumber;
       const tiers = this.cfg.PROGRESSION.tiers;
       const tier = GS.Progression.tierFor(n, tiers);
-      const weather = GS.WEATHERS[GS.WeatherPicker.pick(location.climate, tier.weatherChance, GS.CLIMATE_WEATHER)];
+      const options = GS.CLIMATE_WEATHER[location.climate];
+      const key = n === 3 && !this.learning && options?.length
+        ? options[0] : GS.WeatherPicker.pick(location.climate, tier.weatherChance, GS.CLIMATE_WEATHER);
+      const weather = GS.WEATHERS[key];
       // Regular exploration becomes scarce as the player learns to use supplies.
       const crates = this.learning ? tier.crates : Number(n <= 2 || n % 3 === 0);
       this._buildLocation(location, tier, weather, { crates, label: `Bölge ${n}`, levelNumber: n });
@@ -856,6 +1004,8 @@
      *   seed verilirse harita bu tohumla kurulur → aynı tohum = aynı harita (çevrim içi yarış)
      */
     _buildLocation(location, tier, weather, { crates, label, levelNumber, seed }) {
+      this._clearTrail();
+      this._clearRescueSite();
       if (this.world) {
         this.worldCollider.destroy();
         this.world.destroy();
@@ -864,6 +1014,8 @@
       this.showArrows = this._arrowsFor(levelNumber);
       this.tier = tier;
       this.weather = weather;
+      this.weatherRouteAt = this.scene.key === 'GameScene' && !this.daily && !this.weekly && !this.learning
+        && (weather.hydration > 1 || weather.temp > 1) ? this.elapsed + 2 : null;
       const clues = GS.ClueFactory.build(location, tier.clues, { landforms: GS.LANDFORMS });
 
       this.player.setPosition(this.spawn.x, this.spawn.y);
@@ -986,13 +1138,14 @@
 
     _openPad() {
       if (this.cinematic || this.survival.isDead || this.menu.isOpen || this.traveling
-          || this.rescueFlight.isPlaying || GS.field.isOpen || this.shopReward) return;
+          || this.rescueFlight.isPlaying || this.routeDialog.open || GS.field.isOpen || this.shopReward) return;
       this.pad.open(null);
     }
 
     _openMenu() {
       if (this.cinematic || this.survival.isDead || this.pad.isOpen
-        || this.traveling || this.hud.celebrationOpen || this.shopReward || GS.field.isOpen) return;
+        || this.traveling || this.hud.celebrationOpen || (this.shopReward && !this.rescueSite)
+        || this.rescueFlight.isPlaying || this.routeDialog.open || GS.field.isOpen) return;
       this.menu.setRoute(this.route);
       this.menu.open();
     }
@@ -1048,6 +1201,11 @@
     /** Sahne kapanırken DOM dinleyicilerini temizle (restart'ta çift kayıt olmasın) */
     _teardown() {
       GS.field.close();
+      this._closeWeatherRoute();
+      this.routeDialog.removeEventListener('click', this.routePressed);
+      this.routeDialog.removeEventListener('cancel', this.routeCancelled);
+      this._clearTrail();
+      this._clearRescueSite();
       this.rescueFlight.destroy();
       window.clearTimeout(this._travelTimer);
       if (this._travelSkipOff) this._travelSkipOff();

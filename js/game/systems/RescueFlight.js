@@ -9,10 +9,12 @@
 
     get isPlaying() { return !!this.tween; }
 
-    play() {
+    play(landing) {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
       const scene = this.scene;
-      const { x, y, depth } = scene.player;
+      const { depth } = scene.player;
+      const x = landing ? landing.x - 36 : scene.player.x;
+      const y = landing ? landing.y + 25 : scene.player.y;
       this.status.classList.remove('hidden');
       this.aircraft = scene.add.graphics().setDepth(4350);
       this.shadow = scene.add.ellipse(x + 94, y - 48, 70, 22, 0x071a19, 0.23).setDepth(depth - 1);

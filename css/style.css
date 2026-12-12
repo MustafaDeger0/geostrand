@@ -304,6 +304,11 @@ body:not(.fx-on) #vignette { display: none; }
   background: linear-gradient(145deg, #234340, #102a30 78%);
   box-shadow: 0 22px 70px #020c0cb3;
 }
+.weather-route-options { display: grid; gap: 8px; margin-top: 12px; }
+.weather-route-options button { display: grid; gap: 4px; min-height: 56px; text-align: start; }
+.weather-route-options [data-weather-route="exposed"] { border-left: 4px solid #ffc179; }
+.weather-route-options [data-weather-route="sheltered"] { border-left: 4px solid #a5d7a7; }
+.weather-route-options span { font-size: 13px; color: #c3d9d0; }
 .expedition-dialog::backdrop { background: #051416cb; }
 .expedition-dialog h2 { margin: 0; font: 800 clamp(22px, 5.5vw, 32px)/1.12 var(--display); }
 .expedition-dialog p { margin: 10px 0; line-height: 1.4; }

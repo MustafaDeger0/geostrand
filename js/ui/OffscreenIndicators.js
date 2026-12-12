@@ -17,7 +17,7 @@
 (function (GS) {
   'use strict';
 
-  const ICONS = { tree: '🌳', soil: '🟫', sunstick: '📏', altimeter: '📡', fauna: '🐾', station: '📡', npc: '↩' };
+  const ICONS = { tree: '🌳', soil: '🟫', sunstick: '📏', altimeter: '📡', fauna: '🐾', station: '📡', npc: '↩', beacon: '🚁' };
   const MARGIN = 48;          // kenardan uzaklık (px)
   const TOP_RESERVED = 110;   // üst panellerin altında kalsın
   const BOTTOM_RESERVED = 96; // alt çubukların üstünde kalsın
@@ -27,6 +27,11 @@
       this.doc = doc;
       this.root = doc.getElementById('indicators');
       this.items = new Map(); // nesne → DOM öğesi
+    }
+
+    remove(obj) {
+      this.items.get(obj)?.remove();
+      this.items.delete(obj);
     }
 
     /** Yeni bölgede eski okları temizle */
