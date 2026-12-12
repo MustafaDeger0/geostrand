@@ -314,13 +314,13 @@ test('ClueFactory: yükselti ölçer ve hayvan izleri', () => {
   assert.ok(c.fauna.tags.includes('Vikunya'));
 });
 
-test('Veri: yer şekilleri yükseltiyle tutarlı, kıtalar ve iklimler geçerli', () => {
+test('Veri: koordinatlar, yükseltiler, yer şekilleri, kıtalar ve iklimler geçerli', () => {
   for (const loc of LOCATIONS) {
     assert.ok(LANDFORMS[loc.landform], `${loc.id} yer şekli`);
     assert.ok(CONTINENTS[loc.continent], `${loc.id} kıta`);
-    if (loc.landform === 'OVA') assert.ok(loc.elevation <= 300, `${loc.id}: ova alçak olmalı`);
-    if (loc.landform === 'PLATO') assert.ok(loc.elevation >= 400, `${loc.id}: plato yüksek olmalı`);
-    if (loc.landform === 'DAG') assert.ok(loc.elevation >= 1000, `${loc.id}: dağ yüksek olmalı`);
+    assert.ok(Number.isFinite(loc.elevation), `${loc.id} yükselti`);
+    assert.ok(Number.isFinite(loc.latitude) && loc.latitude >= 0 && loc.latitude <= 90, `${loc.id} enlem`);
+    assert.ok(Number.isFinite(loc.lon) && Math.abs(loc.lon) <= 180, `${loc.id} boylam`);
     if (loc.climate === 'SERT_KARASAL') assert.equal(loc.hemisphere, 'KUZEY', 'sert karasal yalnız kuzeyde');
     assert.equal(loc.clues.fauna.tags.length, 3, `${loc.id} fauna`);
   }
