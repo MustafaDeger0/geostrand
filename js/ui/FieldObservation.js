@@ -213,7 +213,7 @@
     }
 
     _altimeter(clue, landform) {
-      const center = 32 + (clue.elevation % 37);
+      const center = 32 + (Math.abs(clue.elevation) % 37);
       this.body.innerHTML = `
         <p>Yükselti ölçerin işaretçisini yeşil banda getir. Ardından arazi kesitine ve ölçülen yüksekliğe birlikte bak.</p>
         <div class="field-terrain" aria-hidden="true"></div>
@@ -295,10 +295,10 @@
     }
 
     _fauna(clue, elevation) {
-      const target = elevation % TRACKS.length;
+      const target = Math.abs(elevation) % TRACKS.length;
       // Aynı izden üç tane, diğer şekillerden toplam üç tane.
       const path = [0, 1, 0, 2, 1, 0];
-      const offset = elevation % path.length;
+      const offset = Math.abs(elevation) % path.length;
       const trail = path.map((_, i) => (path[(i + offset) % path.length] + target) % TRACKS.length);
       this.body.innerHTML = `
         <p>Örnekle aynı şekle sahip üç izi bul. İzleri tamamlayınca çevrede görülen hayvanlar ortaya çıkar.</p>

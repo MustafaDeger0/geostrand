@@ -55,7 +55,7 @@
     planFor(key = this.todayKey) {
       const C = GS.CONFIG;
       return D().plan(key, {
-        locations: GS.LOCATIONS,
+        locations: GS.RANKED_LOCATIONS,
         tiers: C.PROGRESSION.tiers,
         climateWeather: GS.CLIMATE_WEATHER,
         Progression: GS.Progression,

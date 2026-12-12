@@ -20,7 +20,7 @@
 'use strict';
 
 const { CONFIG } = require('../js/core/Config.js');
-const { LOCATIONS } = require('../js/data/locations.js');
+const { RANKED_LOCATIONS } = require('../js/data/locations.js');
 const { CLIMATE_WEATHER } = require('../js/data/weather.js');
 const { Progression, WeatherPicker } = require('../js/logic/Progression.js');
 const { Daily } = require('../js/logic/Daily.js');
@@ -47,7 +47,7 @@ class DailyBoard {
   maxScore(date) {
     if (!this.maxCache.has(date)) {
       const plan = Daily.plan(date, {
-        locations: LOCATIONS, tiers: CONFIG.PROGRESSION.tiers, climateWeather: CLIMATE_WEATHER, Progression, WeatherPicker,
+        locations: RANKED_LOCATIONS, tiers: CONFIG.PROGRESSION.tiers, climateWeather: CLIMATE_WEATHER, Progression, WeatherPicker,
       });
       this.maxCache.set(date, Daily.maxScore(plan, CONFIG.SCORE));
       if (this.maxCache.size > 10) this.maxCache.delete(this.maxCache.keys().next().value);

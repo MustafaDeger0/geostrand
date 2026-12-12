@@ -34,6 +34,7 @@
   GS.cutscene = new GS.IntroCutscene(document);
   // Rozetler (kalıcı istatistik) + vitrin, günlük meydan okuma
   GS.achievements = new GS.Achievements(safeStorage());
+  GS.soloOpeningHistory = new GS.SoloOpeningHistory(safeStorage());
   GS.trophies = new GS.Trophies(document, GS.achievements);
   GS.daily = new GS.DailyChallenge(document);
   GS.field = new GS.FieldObservation(document);
