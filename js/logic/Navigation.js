@@ -49,39 +49,6 @@
     }
   }
 
-  function pathLength(path, start) {
-    let length = 0;
-    let previous = start;
-    for (const point of path) {
-      length += Math.hypot(point.x - previous.x, point.y - previous.y);
-      previous = point;
-    }
-    return length;
-  }
-
-  function weatherRoutes(map, start, goal, goalRange = 48) {
-    const exposed = findPath(map, start, goal, goalRange);
-    if (!exposed.length) return null;
-    const length = pathLength(exposed, start);
-    const dx = goal.x - start.x, dy = goal.y - start.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance < 160) return null;
-    let sheltered = null;
-    for (const side of [-1, 1]) for (const detour of [140, 220, 300]) {
-      const bend = { x: start.x + dx * 0.55 - side * dy / distance * detour,
-        y: start.y + dy * 0.55 + side * dx / distance * detour };
-      const approach = findPath(map, start, bend, 30);
-      if (!approach.length) continue;
-      const exit = findPath(map, approach.at(-1), goal, goalRange);
-      if (!exit.length) continue;
-      const path = approach.concat(exit.slice(1));
-      const metres = pathLength(path, start);
-      if (metres < length + 90 || metres > length * 1.75 || metres > length + 460 || (sheltered && metres >= sheltered.length)) continue;
-      sheltered = { path, length: metres };
-    }
-    return sheltered ? { exposed: { path: exposed, length }, sheltered } : null;
-  }
-
   function landingSite(map, start, obstacles = []) {
     if (!map) return null;
     const { C, rows, cols, blocked, seen } = map;
@@ -105,5 +72,5 @@
     return best;
   }
 
-  root.Navigation = { findPath, weatherRoutes, landingSite };
+  root.Navigation = { findPath, landingSite };
 })(typeof module !== 'undefined' && module.exports ? module.exports : (window.GS = window.GS || {}));
