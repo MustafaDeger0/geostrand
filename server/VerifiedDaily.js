@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { DailyBoard } = require('./DailyBoard.js');
 const { CONFIG } = require('../js/core/Config.js');
-const { LOCATIONS } = require('../js/data/locations.js');
+const { RANKED_LOCATIONS } = require('../js/data/locations.js');
 const { CLIMATE_WEATHER } = require('../js/data/weather.js');
 const { Progression, WeatherPicker, ScoreKeeper } = require('../js/logic/Progression.js');
 const { Daily } = require('../js/logic/Daily.js');
@@ -47,7 +47,7 @@ class VerifiedDaily {
   }
 
   plan(date) {
-    return Daily.plan(date, { locations: LOCATIONS, tiers: CONFIG.PROGRESSION.tiers,
+    return Daily.plan(date, { locations: RANKED_LOCATIONS, tiers: CONFIG.PROGRESSION.tiers,
       climateWeather: CLIMATE_WEATHER, Progression, WeatherPicker });
   }
 
@@ -114,7 +114,7 @@ class VerifiedDaily {
     const now = this.now().getTime();
     if (now < (run.lockUntil || 0)) return { ok: false, error: 'Telsiz kilitli. Biraz bekle.', lockMs: run.lockUntil - now };
     const p = this.plan(date)[body.level - 1];
-    const location = LOCATIONS.find((l) => l.id === p.locationId);
+    const location = RANKED_LOCATIONS.find((l) => l.id === p.locationId);
     const tier = CONFIG.PROGRESSION.tiers[p.tierIndex];
     const guess = body.guess || {};
     const missing = this.evaluator.validate(guess, tier.fields);

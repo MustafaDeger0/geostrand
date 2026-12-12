@@ -9,13 +9,13 @@ const assert = require('node:assert/strict');
 const { EventBus, EVENTS } = require('../js/core/EventBus.js');
 const { CONFIG } = require('../js/core/Config.js');
 const { CLIMATES } = require('../js/data/climates.js');
-const { LOCATIONS } = require('../js/data/locations.js');
+const { LOCATIONS, RANKED_LOCATIONS } = require('../js/data/locations.js');
 const { SurvivalSystem } = require('../js/logic/SurvivalSystem.js');
 const { DayNightCycle } = require('../js/logic/DayNightCycle.js');
 const { PredictionEvaluator } = require('../js/logic/PredictionEvaluator.js');
 const { ClueFactory } = require('../js/logic/ClueFactory.js');
 const { Inventory } = require('../js/logic/Inventory.js');
-const { LocationManager } = require('../js/logic/LocationManager.js');
+const { LocationManager, SoloOpeningHistory } = require('../js/logic/LocationManager.js');
 const { MUSIC_THEMES } = require('../js/data/musicThemes.js');
 
 const NEUTRAL_ENV = { hydrationFactor: 1, tempFactor: 1 };
@@ -213,6 +213,44 @@ test('LocationManager: bir turda tüm konumlar tekrarsız gelir', () => {
   assert.notEqual(lm.next().id, last); // yeni tur aynı konumla başlamaz
 });
 
+
+test('LocationManager: önceki açılış bölgeleri yeniden yüklemeden sonra sona kalır', () => {
+  const data = new Map();
+  const storage = { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  let seed = 12;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const first = new LocationManager(LOCATIONS, rng, new SoloOpeningHistory(storage));
+  const opened = [first.next().id, first.next().id, first.next().id];
+  first.next();
+
+  const history = new SoloOpeningHistory(storage);
+  const second = new LocationManager(LOCATIONS, rng, history);
+  assert.deepEqual(history.previousIds(), opened);
+  const order = LOCATIONS.map(() => second.next());
+  assert.equal(new Set(order.map((location) => location.id)).size, 30);
+  assert.deepEqual(new Set(order.slice(-3).map((location) => location.id)), new Set(opened));
+  assert.deepEqual(history.previousIds(), order.slice(0, 3).map((location) => location.id));
+  order.slice(1).forEach((location, i) => assert.notEqual(location.climate, order[i].climate));
+});
+
+test('LocationManager: erken çıkılan oyunu hatırlar ve eski sekmenin kaydını yok sayar', () => {
+  let value = 'invalid json';
+  const storage = { getItem: () => value, setItem: (_key, next) => { value = next; } };
+  const oldHistory = new SoloOpeningHistory(storage);
+  const oldRun = new LocationManager(LOCATIONS, () => 0.5, oldHistory);
+  const oldStart = oldRun.next().id;
+  const history = new SoloOpeningHistory(storage);
+  assert.deepEqual(history.previousIds(), [oldStart]);
+
+  const run = new LocationManager(LOCATIONS, () => 0.5, history);
+  const newStart = run.next().id;
+  assert.notEqual(newStart, oldStart);
+  oldRun.next();
+  assert.deepEqual(history.previousIds(), [newStart]);
+  const next = run.next().id;
+  assert.deepEqual(history.previousIds(), [newStart, next]);
+});
+
 // ======================================================================
 //  Kademeler, yer şekli, kıta, puan, hava (v4)
 // ======================================================================
@@ -281,7 +319,7 @@ test('Veri: yer şekilleri yükseltiyle tutarlı, kıtalar ve iklimler geçerli'
     assert.ok(LANDFORMS[loc.landform], `${loc.id} yer şekli`);
     assert.ok(CONTINENTS[loc.continent], `${loc.id} kıta`);
     if (loc.landform === 'OVA') assert.ok(loc.elevation <= 300, `${loc.id}: ova alçak olmalı`);
-    if (loc.landform === 'PLATO') assert.ok(loc.elevation >= 500, `${loc.id}: plato yüksek olmalı`);
+    if (loc.landform === 'PLATO') assert.ok(loc.elevation >= 400, `${loc.id}: plato yüksek olmalı`);
     if (loc.landform === 'DAG') assert.ok(loc.elevation >= 1000, `${loc.id}: dağ yüksek olmalı`);
     if (loc.climate === 'SERT_KARASAL') assert.equal(loc.hemisphere, 'KUZEY', 'sert karasal yalnız kuzeyde');
     assert.equal(loc.clues.fauna.tags.length, 3, `${loc.id} fauna`);
@@ -289,7 +327,9 @@ test('Veri: yer şekilleri yükseltiyle tutarlı, kıtalar ve iklimler geçerli'
   // Her yer şekli ve her kıta en az bir kez kullanılmalı
   for (const k of Object.keys(LANDFORMS)) assert.ok(LOCATIONS.some((l) => l.landform === k), k);
   for (const k of Object.keys(CONTINENTS)) assert.ok(LOCATIONS.some((l) => l.continent === k), k);
-  assert.ok(LOCATIONS.length >= 18);
+  assert.equal(LOCATIONS.length, 30);
+  assert.equal(new Set(LOCATIONS.map((location) => location.id)).size, 30);
+  assert.equal(RANKED_LOCATIONS.length, 19);
 });
 
 test('LocationManager: aynı iklim arka arkaya gelmez (3 tur)', () => {

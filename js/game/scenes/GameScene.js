@@ -14,7 +14,7 @@
  *
  *  ÇEŞİTLİLİK (her bölge farklı):
  *    • Kademeler: Bölge 3'te yer şekli, Bölge 5'te kıta sorusu açılır
- *    • 19 konum, aynı iklim arka arkaya gelmez
+ *    • 30 konum, aynı iklim arka arkaya gelmez
  *    • Harita iklim + yer şekline göre kurulur (dağlık, plato kanyonu, ova tarlaları)
  *    • Hava olayları (Bölge 3+), yardım sandıkları
  *
@@ -53,7 +53,6 @@
         latitudeTolerance: C.PREDICTION.latitudeTolerance,
         climates: GS.CLIMATES,
       });
-      this.locations = new GS.LocationManager(GS.LOCATIONS);
       this.score = new GS.ScoreKeeper(C.SCORE);
 
       // --- Dünya, oyuncu, kamera -----------------------------------------
@@ -132,6 +131,8 @@
       this.dailyResults = [];
       this._dailyDone = false;
       this.learning = this.scene.key === 'GameScene' && !!GS.learningMode;
+      const normalSolo = this.scene.key === 'GameScene' && !this.daily && !this.weekly && !this.learning;
+      this.locations = new GS.LocationManager(GS.LOCATIONS, Math.random, normalSolo ? GS.soloOpeningHistory : null);
       if (this.scene.key === 'GameScene') GS.achievements.runStart();
       if (this.learning) this.coach = new GS.LearningCoach(document, () => this._openPad());
       this._begin();

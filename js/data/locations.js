@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  GeoStrand — Konum (Seviye) Veri Tablosu — 19 gerçek konum, 6 kıta
+ *  GeoStrand — Konum (Seviye) Veri Tablosu — 30 gerçek konum, 6 kıta
  * ============================================================================
  *  Oyuncu her seviyede bu konumlardan birine "düşer". Haritadaki nesneler
  *  ipucu verir; bazıları ancak ileri kademelerde açılır (Config → PROGRESSION):
@@ -31,7 +31,8 @@
 (function (GS) {
   'use strict';
 
-  GS.LOCATIONS = [
+  // İlk katalog, önceki Android sürümleriyle ortak çevrim içi turlar için korunur.
+  GS.RANKED_LOCATIONS = [
     // ------------------------------------------------------------ EKVATORAL
     {
       id: 'amazon', name: 'Amazon Havzası (Manaus), Brezilya',
@@ -231,6 +232,132 @@
         tree: { tags: ['Ağaç yok', 'Liken', 'Cüce söğüt'], text: 'Yamaçta yalnız alçak bitkiler.' },
         soil: { tags: ['Taşlı', 'Sığ', 'Permafrost'], text: 'Çakıllı, donmuş yamaç.' },
         fauna: { tags: ['Dall koyunu', 'Boz ayı', 'Kar tavşanı'], text: 'Kayalıkta beyaz dağ koyunları.' },
+      },
+    },
+  ];
+
+  GS.LOCATIONS = [
+    ...GS.RANKED_LOCATIONS,
+
+    // ------------------------------------------------------------ EKVATORAL
+    {
+      id: 'sungei-buloh', name: 'Sungei Buloh Sulak Alanı, Singapur',
+      hemisphere: 'KUZEY', latitude: 1, lon: 103.7, climate: 'EKVATORAL', landform: 'OVA', elevation: 3, continent: 'ASYA',
+      treeStyle: 'broadleaf', soilColor: 0x554434,
+      clues: {
+        tree: { tags: ['Mangrov', 'Hava kökü', 'Hep yeşil'], text: 'Kökler çamurun üstüne çıkmış.' },
+        soil: { tags: ['Çamur', 'Islak', 'Gelgit'], text: 'Gelgitte çamur suyla örtülüyor.' },
+        fauna: { tags: ['Çamur zıpzıpı', 'Yengeç', 'Balıkçıl'], text: 'Çamurun üzerinde bir balık.' },
+      },
+    },
+    {
+      id: 'kisangani', name: 'Kongo Havzası (Kisangani), Kongo DC',
+      hemisphere: 'KUZEY', latitude: 1, lon: 25.2, climate: 'EKVATORAL', landform: 'OVA', elevation: 415, continent: 'AFRIKA',
+      treeStyle: 'broadleaf', soilColor: 0xa54d32,
+      clues: {
+        tree: { tags: ['Hep yeşil', 'Geniş yaprak', 'Sarmaşık'], text: 'Sarmaşıklar ağaç gövdelerine tırmanmış.' },
+        soil: { tags: ['Kızıl', 'Killi', 'Nemli'], text: 'Yoğun yağış toprağı yıkıyor.' },
+        fauna: { tags: ['Gri papağan', 'Orman fili', 'Maymun'], text: 'Dalların arasında gri papağan.' },
+      },
+    },
+
+    // ------------------------------------------------------------ ÇÖL
+    {
+      id: 'badwater', name: 'Badwater Havzası (Ölüm Vadisi), ABD',
+      hemisphere: 'KUZEY', latitude: 36, lon: -116.8, climate: 'COL', landform: 'OVA', elevation: -86, continent: 'KUZEY_AMERIKA',
+      treeStyle: 'shrub', soilColor: 0xd4c5ac,
+      clues: {
+        tree: { tags: ['Çöl çalısı', 'Küçük yaprak', 'Seyrek'], text: 'Havzanın kenarında seyrek çalılar.' },
+        soil: { tags: ['Tuz kabuğu', 'Beyaz', 'Kurumuş'], text: 'Buharlaşma beyaz tuz kabuğu bırakmış.' },
+        fauna: { tags: ['Koyot', 'Kuzgun', 'Çöl koyunu'], text: 'Kumda koyot pençeleri.' },
+      },
+    },
+    {
+      id: 'simpson', name: 'Simpson Çölü (Poeppel Köşesi), Avustralya',
+      hemisphere: 'GUNEY', latitude: 26, lon: 138.0, climate: 'COL', landform: 'OVA', elevation: 50, continent: 'OKYANUSYA',
+      treeStyle: 'acacia', soilColor: 0xb86845,
+      clues: {
+        tree: { tags: ['Spinifeks', 'Sert ot', 'Seyrek'], text: 'Sert otlar kumulları tutuyor.' },
+        soil: { tags: ['Kızıl kum', 'Gevşek', 'Kuru'], text: 'Rüzgâr paralel kumullar biriktirmiş.' },
+        fauna: { tags: ['Dingo', 'Kızıl kanguru', 'Varan'], text: 'Bir kumulun eteğinde dingo izi.' },
+      },
+    },
+
+    // ------------------------------------------------------------ AKDENİZ
+    {
+      id: 'sacramento', name: 'Sacramento Vadisi (Chico), ABD',
+      hemisphere: 'KUZEY', latitude: 40, lon: -121.8, climate: 'AKDENIZ', landform: 'OVA', elevation: 90, continent: 'KUZEY_AMERIKA',
+      treeStyle: 'broadleaf', soilColor: 0x8f634b,
+      clues: {
+        tree: { tags: ['Meşe', 'Sarı ot', 'Seyrek'], text: 'Meşelerin çevresinde otlar sararmış.' },
+        soil: { tags: ['Alüvyon', 'Kahverengi', 'Yazın kuru'], text: 'Akarsular vadide tortu biriktirmiş.' },
+        fauna: { tags: ['Kaliforniya bıldırcını', 'Ağaçkakan', 'Yer sincabı'], text: 'Gövdedeki deliklere palamut doldurulmuş.' },
+      },
+    },
+    {
+      id: 'lacampana', name: 'La Campana (Kıyı Dağları), Şili',
+      hemisphere: 'GUNEY', latitude: 33, lon: -71.1, climate: 'AKDENIZ', landform: 'DAG', elevation: 1100, continent: 'GUNEY_AMERIKA',
+      treeStyle: 'palm', soilColor: 0x936b49,
+      clues: {
+        tree: { tags: ['Şili palmiyesi', 'Boldo', 'Yamaç'], text: 'Dağ yamacında Şili palmiyeleri.' },
+        soil: { tags: ['Taşlı', 'İnce', 'Yazın kuru'], text: 'Yamaçta kuru ve taşlı toprak.' },
+        fauna: { tags: ['And tilkisi', 'Degü', 'Şili kekliği'], text: 'Çalılıktan bir And tilkisi geçti.' },
+      },
+    },
+
+    // ------------------------------------------------------------ MUSON
+    {
+      id: 'buriganga', name: 'Buriganga Taşkın Ovası (Dakka), Bangladeş',
+      hemisphere: 'KUZEY', latitude: 24, lon: 90.4, climate: 'MUSON', landform: 'OVA', elevation: 8, continent: 'ASYA',
+      treeStyle: 'broadleaf', soilColor: 0x655040,
+      clues: {
+        tree: { tags: ['Bambu', 'Çeltik', 'Geniş yaprak'], text: 'Su basan tarlada çeltik yetişiyor.' },
+        soil: { tags: ['Mil', 'Islak', 'Alüvyon'], text: 'Nehir taşınca ince mil bırakmış.' },
+        fauna: { tags: ['Balıkçıl', 'Yalıçapkını', 'Su mandası'], text: 'Kıyıdaki yalıçapkını suya dalıyor.' },
+      },
+    },
+    {
+      id: 'hue', name: 'Huế (Hương Nehri Ovası), Vietnam',
+      hemisphere: 'KUZEY', latitude: 16, lon: 107.6, climate: 'MUSON', landform: 'OVA', elevation: 10, continent: 'ASYA',
+      treeStyle: 'broadleaf', soilColor: 0x69523a,
+      clues: {
+        tree: { tags: ['Bambu', 'Çeltik', 'Nehir kıyısı'], text: 'Kıyıda bambu, ovada çeltik.' },
+        soil: { tags: ['Alüvyon', 'Çamur', 'Su basmış'], text: 'Muson yağmuru ovayı suyla örtmüş.' },
+        fauna: { tags: ['Balıkçıl', 'Manda', 'Kurbağa'], text: 'Çeltik tarlasında balıkçıl bekliyor.' },
+      },
+    },
+
+    // ------------------------------------------------------------ SERT KARASAL
+    {
+      id: 'fairbanks', name: 'Tanana Vadisi (Fairbanks), Alaska (ABD)',
+      hemisphere: 'KUZEY', latitude: 65, lon: -147.7, climate: 'SERT_KARASAL', landform: 'OVA', elevation: 130, continent: 'KUZEY_AMERIKA',
+      treeStyle: 'conifer', soilColor: 0x56514a,
+      clues: {
+        tree: { tags: ['Kara ladin', 'Huş', 'Yosun'], text: 'Ladinlerin dibini yosun kaplamış.' },
+        soil: { tags: ['Nemli', 'Torf', 'Yer yer donmuş'], text: 'Bazı kesimlerde alt tabaka donmuş.' },
+        fauna: { tags: ['Amerikan sığını', 'Karibu', 'Kar tavşanı'], text: 'Islak kıyıda iri toynak izleri.' },
+      },
+    },
+    {
+      id: 'red-river', name: 'Kızıl Nehir Ovası (Winnipeg), Kanada',
+      hemisphere: 'KUZEY', latitude: 50, lon: -97.1, climate: 'SERT_KARASAL', landform: 'OVA', elevation: 232, continent: 'KUZEY_AMERIKA',
+      treeStyle: 'broadleaf', soilColor: 0x4a3b36,
+      clues: {
+        tree: { tags: ['Titrek kavak', 'Söğüt', 'Çayır'], text: 'Kavaklar çayırın kenarında sıralanmış.' },
+        soil: { tags: ['Killi', 'Koyu', 'İnce tortu'], text: 'Eski buzul gölü kil bırakmış.' },
+        fauna: { tags: ['Kanada kazı', 'Beyaz kuyruklu geyik', 'Koyot'], text: 'Nehir kıyısında Kanada kazları var.' },
+      },
+    },
+
+    // ------------------------------------------------------------ TUNDRA
+    {
+      id: 'gruvefjellet', name: 'Gruvefjellet Platosu (Svalbard), Norveç',
+      hemisphere: 'KUZEY', latitude: 78, lon: 15.7, climate: 'TUNDRA', landform: 'PLATO', elevation: 464, continent: 'AVRUPA',
+      treeStyle: 'shrub', soilColor: 0x726d64,
+      clues: {
+        tree: { tags: ['Liken', 'Alçak bitki', 'Ağaç yok'], text: 'Açık kayalarda yalnızca alçak bitkiler.' },
+        soil: { tags: ['Taşlı', 'İnce', 'Permafrost'], text: 'Taşların altında donmuş zemin.' },
+        fauna: { tags: ['Kutup tilkisi', 'Svalbard ren geyiği', 'Kar tavuğu'], text: 'Karda küçük tilki pençeleri.' },
       },
     },
   ];

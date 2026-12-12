@@ -25,7 +25,7 @@
 'use strict';
 
 const { CONFIG } = require('../js/core/Config.js');
-const { LOCATIONS } = require('../js/data/locations.js');
+const { RANKED_LOCATIONS } = require('../js/data/locations.js');
 const { CLIMATES, HEMISPHERES } = require('../js/data/climates.js');
 const { LANDFORMS, CONTINENTS } = require('../js/data/landforms.js');
 const { CLIMATE_WEATHER } = require('../js/data/weather.js');
@@ -282,7 +282,7 @@ class RaceRoom {
     });
     // Ayrılmış (bağlantısı kopmuş) oyuncuları yeni yarışa taşıma
     [...this.players.values()].filter((p) => !p.connected).forEach((p) => this.players.delete(p.id));
-    this.locations = new LocationManager(LOCATIONS, this.rng);
+    this.locations = new LocationManager(RANKED_LOCATIONS, this.rng);
     this.roundIndex = 0;
     this.emit('game:starting', { code: this.code });
     this._nextRound();
