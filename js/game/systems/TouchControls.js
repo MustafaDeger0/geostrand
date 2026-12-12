@@ -145,16 +145,6 @@
       this.el.classList.remove('on');
     }
 
-    followRoute(path) {
-      this.cancelMove();
-      if (!path.length) return;
-      const point = path.at(-1);
-      this.moveTo = { ...point, target: null };
-      this.path = path.slice();
-      this._stuckTime = 0;
-      this.marker.setPosition(point.x, point.y).setVisible(true).setScale(0.85).setAlpha(1);
-    }
-
     /** Kısa dokunuş: dokunulan nesneye ya da noktaya yürü */
     _tap(pointer) {
       const cam = this.scene.cameras.main;
